@@ -7,6 +7,7 @@ shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform float red = 0.0;
 uniform float fx = 1.0;
+uniform float living = 0.0;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -20,7 +21,7 @@ void fragment() {
 	vec2 duv = c * (1.0 + k * r2) / (1.0 + k * 0.5) + 0.5;
 
 	// хроматическая аберрация: сильнее к краям
-	vec2 off = c * (0.004 + 0.022 * r2) * (fx + red * 1.5);
+	vec2 off = c * (0.004 + 0.022 * r2) * (fx * mix(1.0, 0.18, living) + red * 1.5);
 	vec3 col;
 	col.r = texture(screen_tex, duv + off).r;
 	col.g = texture(screen_tex, duv).g;
@@ -42,7 +43,7 @@ void fragment() {
 
 	// зерно и редкое «дыхание» яркости, как у старой камеры
 	float n = hash(uv * 1000.0 + fract(TIME * 37.0) * 17.0);
-	col += (n - 0.5) * (0.04 + 0.05 * fx);
+	col += (n - 0.5) * (0.04 + 0.05 * fx) * mix(1.0, 0.36, living);
 	col *= 1.0 + 0.015 * fx * sin(TIME * 23.0) * step(0.97, hash(vec2(floor(TIME * 8.0), 1.0)));
 
 	// за краями искажённого кадра — чёрное

@@ -106,6 +106,7 @@ const TEST_GRAB := false     ## ПРОБНЫЙ скример в прихоже�
 ## ТЕСТ: в начале игры в прихожей стоит Аня v3 и по кругу показывает позы, движения, челюсть и лицо, волосы
 ## (scripts/anya_showcase.gd; F7/F6 — номера, F5 — пауза, F4 — подсветка). Для релиза — false.
 const ANYA_TEST := true
+const LIVING_ROOM_V2 := true  # false — исходные модели, свет и материалы зала
 const LOUD := ["scream", "scream_mask", "scream_cabinet", "cabinet_riser", "cabinet_final", "sting", "bang", "whisper_harsh", "girl_appear", "phone_call", "gurgle", "pipes", "heartbeat", "far_moan", "far_whisper", "far_scream"]
 var tv_mat: ShaderMaterial
 
@@ -347,6 +348,11 @@ func _ready() -> void:
 	for mi in get_node("HallCandlestick").find_children("*", "GeometryInstance3D", true, false):
 		mi.visibility_range_end = 20.0
 	_setup_zombie()
+	if LIVING_ROOM_V2:
+		var room := preload("res://scripts/living_room.gd").new()
+		room.name = "LivingRoom"
+		add_child(room)
+		room.setup(self)
 	player.mouse_sens *= SETTINGS.get_sens()
 	SETTINGS.apply_general()
 	_lt("бегущая девочка, настройки")

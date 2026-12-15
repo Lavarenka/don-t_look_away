@@ -2019,6 +2019,8 @@
 !/scripts/level.gd.uid
 !/scripts/living_furniture.gd
 !/scripts/living_furniture.gd.uid
+!/scripts/living_room.gd
+!/scripts/living_room.gd.uid
 !/scripts/load_screen.gd
 !/scripts/load_screen.gd.uid
 !/scripts/mannequin.gd
@@ -2127,6 +2129,8 @@
 !/shaders/hair.gdshader.uid
 !/shaders/inv_bg.gdshader
 !/shaders/inv_bg.gdshader.uid
+!/shaders/living_detail.gdshader
+!/shaders/living_detail.gdshader.uid
 !/shaders/menu_haze.gdshader
 !/shaders/menu_haze.gdshader.uid
 !/shaders/murky_water.gdshader

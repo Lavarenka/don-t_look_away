@@ -8,6 +8,7 @@ uniform sampler2D img : source_color, filter_linear;
 uniform float has_img = 0.0;
 uniform float bulge = 0.012;            // насколько стекло выпирает в центре (м)
 uniform float glow = 0.85;
+uniform bool aged_tube = false;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -44,7 +45,9 @@ void fragment() {
 	float lum = max(max(tint.r, tint.g), tint.b);
 	pic = mix(pic, vec3(n) * (0.4 + lum), noise_amt);
 	pic += (n - 0.5) * 0.06 * lum;                                // лёгкое зерно всегда
-	pic *= 0.86 + 0.14 * sin(cuv.y * 520.0);                        // строки развёртки
+	// Вдали строки кинескопа сливаются, чтобы не рябить при движении.
+	float lines = aged_tube ? 1.0 - smoothstep(0.003, 0.009, fwidth(cuv.y)) : 1.0;
+	pic *= 0.86 + 0.14 * lines * sin(cuv.y * 520.0);
 	pic *= 0.92 + 0.08 * smoothstep(0.0, 0.08, abs(fract(cuv.y * 0.6 - TIME * 0.18) - 0.5)); // бегущая полоса
 	pic *= vig * corner;
 
@@ -53,5 +56,14 @@ void fragment() {
 	ROUGHNESS = 0.3;
 	SPECULAR = 0.35;
 	METALLIC = 0.0;
+	if (aged_tube) {
+		// Края выпуклого стекла отражают свет под другим углом.
+		NORMAL = normalize(NORMAL + (TANGENT * c.x - BINORMAL * c.y) * 0.21);
+		float edge = smoothstep(0.34, 0.51, max(abs(c.x), abs(c.y)));
+		ROUGHNESS = 0.39 + edge * 0.14;
+		SPECULAR = 0.22;
+		pic = pic / (1.0 + 0.54 * pic);
+		pic *= vec3(0.95, 1.0, 0.99) * (1.0 - edge * 0.22);
+	}
 	EMISSION = pic * glow;
 }

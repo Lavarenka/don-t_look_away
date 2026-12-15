@@ -15,6 +15,7 @@ uniform float grain_scale = 1.0;      // мельче/крупнее волок�
 uniform float clearcoat_k = 1.0;      // лак: 1 — блестит, меньше — мутный, старый
 uniform float rough_k = 1.0;          // шероховатость × (больше — матовее)
 uniform float floor_y = 0.0;          // пол в осях мира (для грязи снизу)
+uniform bool living_wood = false;
 
 varying vec3 v_lp;
 varying vec3 v_ln;
@@ -61,7 +62,10 @@ void fragment() {
 		// ДСП/фанера: светлая, крапчатая, матовая
 		float ch = vnoise(g * 260.0) * 0.6 + vnoise(g * 60.0) * 0.4;
 		col = vec3(0.33, 0.26, 0.18) * mix(0.75, 1.05, ch);
-		col = mix(col, col * 0.7, smoothstep(0.6, 0.0, length(v_lp.y - 0.17)) * 0.0);
+		if (living_wood) {
+			// Внутренняя фанера с тусклыми продольными волокнами.
+			col *= vec3(0.56, 0.47, 0.40) * (0.76 + 0.34 * ring);
+		}
 		rough = 0.85;
 		spec = 0.3;
 	}
@@ -94,7 +98,7 @@ void fragment() {
 			col = mix(col, col + 0.07, ringm * 0.7);
 			rough = mix(rough, 0.6, ringm);
 			float dust = (0.5 + 0.5 * n_mid) * age;
-			col = mix(col, vec3(0.38, 0.36, 0.33), dust * 0.45);
+			col = mix(col, vec3(0.38, 0.36, 0.33), dust * (living_wood ? 0.10 : 0.45));
 			rough = mix(rough, 0.9, dust * 0.7);
 		}
 	}
@@ -102,8 +106,8 @@ void fragment() {
 	float y = v_wp.y - floor_y;
 	col *= 1.0 - 0.35 * smoothstep(0.25, 0.0, y) * (0.5 + 0.5 * n_mid) * age;
 	ALBEDO = col;
-	ROUGHNESS = clamp(rough * rough_k, 0.0, 1.0);
-	SPECULAR = spec;
+	ROUGHNESS = clamp(rough * rough_k, living_wood ? 0.42 : 0.0, 1.0);
+	SPECULAR = living_wood ? spec * 0.64 : spec;
 	CLEARCOAT = (carcass < 0.5 ? 0.5 * (1.0 - smoothstep(0.5, 0.8, n_big) * age) : 0.0) * clearcoat_k;   // слой лака сверху
-	CLEARCOAT_ROUGHNESS = 0.15;
+	CLEARCOAT_ROUGHNESS = living_wood ? 0.46 : 0.15;
 }
