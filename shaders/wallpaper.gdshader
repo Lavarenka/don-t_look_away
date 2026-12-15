@@ -32,6 +32,7 @@ uniform float age = 1.0;                 // 0 — новые обои, 1 — к�
 uniform vec4 ghost_a[4];                 // снятые рамки: центр (x, y, z), w — ширина
 uniform float ghost_h[4];                //   высота (0 — нет)
 uniform int debug = 0;
+uniform bool living_finish = false;
 
 varying vec3 v_wp;
 varying vec3 v_wn;
@@ -125,6 +126,11 @@ void fragment() {
 	float vs = hash(vec2(strip, sd_)) * 0.3;
 	vec2 puv = vec2(lu / roll.x, -(y + vs) / roll.y);
 	bool second = in2 && !in1;
+	bool living = living_finish && second && paper > 0.5;
+	// Бумага покоробилась под окном и на стыках рулонов.
+	float ripple = sin(41.0*u + 5.0*n_mid + 1.6*y) * (0.5 + n_mid);
+	float warp = living ? smoothstep(0.36, 0.77, n_big) * (1.0 - smoothstep(0.0,0.15,min(lu,roll.x-lu))) : 0.0;
+	puv.x += ripple * 0.008 * warp;
 	vec3 pc0 = second ? texture(paper2_albedo, puv).rgb : texture(paper_albedo, puv).rgb;
 	vec3 pc = pc0;
 	// только RG: при импорте как карта нормалей синий канал может пропасть — восстанавливаем
@@ -188,7 +194,30 @@ void fragment() {
 	paperc = mix(paperc, plaster, peel);
 	paperc = mix(paperc, paperc * 1.12, lip * (1.0 - peel));              // загнутый край ловит свет
 	float paper_rough_v = mix(pr, 0.95, max(peel, leak * 0.3));
-	paper_rough_v = mix(paper_rough_v, 0.55, mold * 0.0);
+	if (living) {
+		// От сырого угла над граммофоном вниз расходятся две высохшие каймы.
+		vec2 corner = v_wp.xz - vec2(-2.62, -5.62);
+		float bleed = length(corner) * 0.78 + (ceil_y - y) * 0.66
+			+ (n_mid - 0.5) * 0.29 + (n_fine - 0.5) * 0.04 + 0.15 * run;
+		float stain = 1.0 - smoothstep(0.77, 0.83, bleed);
+		float tide = 1.0 - smoothstep(0.002, 0.028, min(abs(bleed-0.78), abs(bleed-0.65)));
+		float buckle = warp * ripple;
+		// Поднятый край полотна справа от занавески, под ним старая охристая подложка.
+		float patch = (1.0 - smoothstep(0.02,0.16,abs(u + 1.96)))
+			* (1.0 - smoothstep(0.08,0.48,abs(y - 2.05))) * step(v_wp.x,-2.7);
+		float split = patch * (0.013 + 0.047*n_mid + 0.008*n_fine) - lu;
+		float torn = smoothstep(0.0,0.004,split);
+		float ridge = patch * (1.0 - smoothstep(0.001,0.025,abs(split)));
+		paperc = mix(paperc, vec3(0.21,0.147,0.081) * (0.56 + n_fine), torn);
+		paperc *= 1.0 + ridge * (0.33 - 0.79*torn);
+		pn.x += 0.52 * ridge;
+		paperc *= mix(vec3(1.0), vec3(0.75,0.56,0.37), stain * 0.67);
+		paperc *= (0.91 + 0.12 * n_fine + 0.04 * buckle) * (1.0 - tide * 0.36);
+		paperc *= 1.0 - 0.23 * (1.0 - smoothstep(0.0,0.023,sd)) * (0.35+n_mid);
+		pn.x += buckle * 0.17;
+		pn.y += 0.06 * (n_fine - 0.5);
+		paper_rough_v = clamp(paper_rough_v + 0.06 - stain * 0.12, 0.64, 1.0);
+	}
 
 	col = mix(wood, paperc, paper);
 	rough = mix(rough, paper_rough_v, paper);

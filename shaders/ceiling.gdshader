@@ -14,6 +14,7 @@ uniform vec3 lamp = vec3(0.0, 2.8, 3.0); // над лампой — жёлтое
 uniform vec3 lamp2 = vec3(-0.4, 2.8, -3.0);
 uniform float age = 1.0;
 uniform float seed = 0.0;
+uniform bool living_finish = false;
 
 varying vec3 v_wp;
 
@@ -75,8 +76,15 @@ void fragment() {
 	col = mix(col, col * 0.35, seam * age);
 	col = mix(col, col * 0.8, seam_crack * age * 0.6);
 	// трещинки в побелке
-	float cr = crack(q * 7.0);
+	vec2 fissure = q * 7.0;
+	if (living_finish) {
+		fissure += vec2(n_mid - 0.5, n_fine - 0.5) * vec2(0.43, 0.046);
+	}
+	float cr = crack(fissure);
 	float crk = (1.0 - smoothstep(0.01, 0.04, cr)) * smoothstep(0.4, 0.65, n_mid) * age;
+	if (living_finish) {
+		crk *= smoothstep(0.22,0.59, n_fine * 0.4 + n_big * 0.46 + seam_crack);
+	}
 	col = mix(col, col * 0.55, crk);
 	// осыпалась побелка: пятна серого бетона с белым краем
 	float fl_n = fbm(q * 2.2 + 3.0) + seam_crack * 0.15 + near_lamp * 0.05;
@@ -85,10 +93,25 @@ void fragment() {
 	vec3 concrete = vec3(0.46, 0.45, 0.43) * mix(0.8, 1.1, n_fine);
 	col = mix(col, concrete, flake);
 	col = mix(col, col * 1.06 + 0.02, flake_rim * age);
+	if (living_finish) {
+		// Протечка с двумя подсохшими краями переходит на стену за столиком.
+		vec2 off = v_wp.xz - vec2(-2.62,-5.62);
+		float edge = length(off * vec2(0.81, 0.97)) + 0.38 * (n_mid - 0.5) + 0.032 * n_fine;
+		float water = 1.0 - smoothstep(0.79, 0.86, edge);
+		float rim = 1.0 - smoothstep(0.003,0.032,min(abs(edge-0.8),abs(edge-0.65)));
+		col *= mix(vec3(1.0),vec3(0.83,0.69,0.50),water);
+		col *= (1.0 - 0.39 * rim) * (0.79 + 0.11*brush) * (1.0 - 0.19*crk);
+		col *= 1.0 - 0.26 * near_lamp * (0.6 + n_mid);
+	}
 	ALBEDO = col;
 	ROUGHNESS = mix(0.95, 0.9, flake);
 	SPECULAR = 0.3;
 	// рельеф: шов вдавлен, край осыпи приподнят
 	vec3 bn = texture(base_normal, UV).xyz;
 	NORMAL_MAP = mix(bn, vec3(0.5, 0.5, 1.0), 0.5);
+	if (living_finish) {
+		float h = 0.0009 * brush - 0.003 * (seam + crk) - 0.002 * flake;
+		vec2 slope = vec2(dFdx(h), dFdy(h)) / max(vec2(length(dFdx(q)),length(dFdy(q))), vec2(0.001));
+		NORMAL = normalize(NORMAL - vec3(clamp(slope,vec2(-0.32),vec2(0.32)), 0.0));
+	}
 }

@@ -6,14 +6,29 @@ uniform sampler2D rough_tex : filter_linear_mipmap;
 uniform sampler2D metal_tex : filter_linear_mipmap;
 uniform bool fabric = false;
 uniform bool bakelite = false;
+uniform bool leather = false;
+uniform bool seat = false;
+uniform bool rug = false;
+uniform bool table = false;
+uniform bool porcelain = false;
+uniform bool teacup = false;
+uniform bool brass = false;
 uniform float matte = 0.0;
 uniform float brightness = 1.0;
 varying vec3 local_pos;
 varying vec3 local_n;
+varying vec3 world_pos;
 
 void vertex() {
 	local_pos = VERTEX;
 	local_n = NORMAL;
+	if (seat) {
+		// Небольшое углубление в набивке, без сдвига швов на боковинах.
+		float sag = exp(-dot(VERTEX.xz, VERTEX.xz) * 37.0) * smoothstep(-0.01, 0.07, VERTEX.y);
+		VERTEX.y -= 0.029 * sag;
+		NORMAL = normalize(NORMAL - vec3(VERTEX.x,0.0,VERTEX.z)*2.15*sag);
+	}
+	world_pos = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 }
 
 void fragment() {
@@ -23,13 +38,61 @@ void fragment() {
 	float metal = texture(metal_tex, UV).r;
 	if (fabric) {
 		// Слабая поперечная нить, привязанная к поверхности даже при повороте кресла.
-		vec2 weave = UV * 6200.0;
+		vec2 weave = UV * 4900.0;
 		float fade = 1.0 - smoothstep(1.6, 3.1, max(fwidth(weave.x), fwidth(weave.y)));
 		vec2 thread = sin(weave) * fade;
-		base *= 1.0 + 0.11 * thread.x * thread.y;
-		bump.xy += 0.045 * thread;
+		float pile = texture(rough_tex, UV * 7.8).r;
+		base *= 0.89 + 0.15 * thread.x * thread.y + 0.19 * pile;
+		bump.xy += 0.061 * thread;
+		if (rug) {
+			float hem = min(1.26 - abs(local_pos.x),0.82 - abs(local_pos.z));
+			base *= 0.78 + 0.22 * smoothstep(0.0,0.045,hem);
+			float shadow = 1.0 - smoothstep(0.24,0.57,distance(world_pos.xz,vec2(-0.3,-3.0)));
+			base *= 1.0 - 0.68 * shadow;
+		} else {
+			// Высветленный ворс на перегибах покрывала.
+			base *= 0.87 + 0.17 * abs(local_n.y);
+			bump.xy += 0.024 * sin(local_pos.xy * vec2(81.0,43.0) + local_pos.z * 32.0);
+		}
 		rough = max(0.81, rough);
 		metal = 0.0;
+	} else if (leather) {
+		vec2 grain = texture(normal_tex,UV * 8.0).rg - 0.5;
+		float worn = smoothstep(0.35,0.85,local_n.y) * texture(rough_tex,UV * 2.7).r;
+		base *= vec3(0.82,0.84,0.78) + vec3(0.42,0.33,0.21)*worn;
+		bump.xy += grain * 0.16;
+		rough = clamp(rough * 0.56 + 0.32 - 0.15*worn,0.42,0.83);
+		metal *= 0.1;
+		if (seat) {
+			float seam = 1.0 - smoothstep(0.0015,0.005,abs(local_pos.y - 0.031));
+			float stitch = sin(405.0*(local_pos.x + local_pos.z));
+			base *= 1.0 - 0.36 * seam;
+			base += vec3(0.055,0.047,0.032) * seam * smoothstep(0.12,0.32,stitch);
+			bump.y += 0.095 * seam;
+		}
+	} else if (table && local_pos.y > 0.89) {
+		// Контактные тени под вещами на столике, следы чашки на лаке.
+		vec2 pos = world_pos.xz;
+		float pot = 1.0 - smoothstep(0.055,0.123,distance(pos,vec2(-1.50,-4.35)));
+		float cup = 1.0 - smoothstep(0.027,0.072,distance(pos,vec2(-0.9,-4.3)));
+		vec2 offset = pos - vec2(-1.15,-4.6);
+		vec2 foot = abs(mat2(vec2(0.825,0.565),vec2(-0.565,0.825))*offset);
+		float gram = 1.0 - smoothstep(0.2,0.29,max(foot.x,foot.y));
+		float ring = 1.0 - smoothstep(0.0,0.003,abs(distance(pos,vec2(-1.06,-4.21))-0.041));
+		base *= vec3(1.12,0.88,0.69) * (1.0 - 0.64*max(gram,max(cup,pot)));
+		base += vec3(0.058,0.039,0.025)*ring;
+		rough = clamp(rough * 0.76 + 0.17*ring,0.34,0.85);
+	} else if (porcelain) {
+		float edge = smoothstep(0.068,0.071,local_pos.y) * step(0.04,length(local_pos.xz));
+		// Позолота у края чашки. У чайника другая высота.
+		edge *= teacup ? 1.0 - smoothstep(0.071,0.073,local_pos.y) : 0.0;
+		base = mix(base * vec3(0.96,0.93,0.84),vec3(0.41,0.23,0.08),edge);
+		metal = edge * 0.68;
+		rough = mix(0.23,0.46,rough);
+	} else if (brass) {
+		float patina = texture(rough_tex, UV * 2.1).r * smoothstep(0.26,0.44,local_pos.y);
+		base *= mix(vec3(1.0,0.92,0.81),vec3(0.52,0.73,0.61),patina);
+		rough = max(0.34,rough + 0.19*patina);
 	} else if (bakelite) {
 		// Тон дерева и горизонтальные прорези боковых стенок корпуса.
 		vec2 side = local_pos.zy;

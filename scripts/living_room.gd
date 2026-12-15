@@ -2,6 +2,22 @@ extends Node
 ## Только зал. Исходные FBX и общие материалы Vintage не изменяются.
 const DETAIL := preload("res://shaders/living_detail.gdshader")
 const VENEER := preload("res://shaders/veneer.gdshader")
+const OPTICS := preload("res://scripts/living_optics.gd")
+const FLOOR := preload("res://shaders/living_floor.gdshader")
+const BLINK_MIN := 29.0
+const BLINK_MAX := 54.0
+var rng := RandomNumberGenerator.new()
+var blink_wait := 0.0
+var blink_time := -1.0
+var reflector: Texture2D
+var original_projector: Texture2D
+var original_rotation: Vector3
+var moons: Array[SpotLight3D] = []
+var next_sway := 0.0
+var aim := Vector3.ZERO
+var near_gain := 1.0
+var near_target := 1.0
+var probe: PhysicsRayQueryParameters3D
 var level: Node
 var cam: Camera3D
 var beam: SpotLight3D
@@ -19,8 +35,21 @@ func setup(l: Node) -> void:
 	env = l.get_node("WorldEnvironment").environment
 	original_far = cam.far
 	original_fog = Vector2(env.fog_density, env.volumetric_fog_density)
-	for prop in ["spot_angle", "spot_angle_attenuation", "spot_attenuation", "shadow_bias", "shadow_normal_bias", "light_volumetric_fog_energy"]:
+	for prop in ["spot_angle", "spot_angle_attenuation", "spot_attenuation", "shadow_bias", "shadow_normal_bias", "light_volumetric_fog_energy", "light_size", "light_specular"]:
 		original_beam[prop] = beam.get(prop)
+	original_projector = beam.light_projector
+	original_rotation = beam.rotation
+	probe = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.FORWARD, 1, [l.player.get_rid()])
+	blink_wait = rng.randf_range(14.0, 25.0)
+	reflector = OPTICS.reflector()
+	var branches := OPTICS.twigs()
+	for id in ["MoonW", "MoonE"]:
+		var moon := l.get_node(id) as SpotLight3D
+		moon.light_projector = branches
+		moon.light_size = 0.035
+		moon.shadow_normal_bias = 2.0
+		moon.shadow_bias = 0.13
+		moons.append(moon)
 	# После Player._process: сохраняем мерцание и управление светом в сцене с телефоном.
 	process_priority = 1
 	_materials()
@@ -28,12 +57,80 @@ func setup(l: Node) -> void:
 	l.get_node("MoonFill").light_energy = 0.43
 
 
-func _process(_delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	if last_weight <= 0.0 or not beam.visible or level.player.frozen:
+		near_target = 1.0
+		return
+	probe.from = cam.global_position
+	probe.to = probe.from - cam.global_basis.z * 1.85
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(probe)
+	var dist := probe.from.distance_to(hit.position) if not hit.is_empty() else 1.85
+	# У некоторых модулей потолка нет коллизии.
+	if -cam.global_basis.z.y > 0.1:
+		dist = minf(dist, (2.8 - probe.from.y) / -cam.global_basis.z.y)
+	near_target = lerpf(0.22, 1.0, smoothstep(0.25, 1.85, dist))
+
+
+## Один краткий провал напряжения. Не меняет light_on и игровую проверку видимости.
+func _blink(delta: float, allowed: bool) -> float:
+	if not allowed:
+		blink_time = -1.0
+		return 1.0
+	if blink_time < 0.0:
+		blink_wait -= delta
+		if blink_wait > 0.0:
+			return 1.0
+		blink_wait = rng.randf_range(BLINK_MIN, BLINK_MAX)
+		blink_time = 0.0
+	blink_time += delta
+	if blink_time >= 0.23:
+		blink_time = -1.0
+		return 1.0
+	return 1.0 - 0.91 * smoothstep(0.0, 0.045, blink_time) * (1.0 - smoothstep(0.09, 0.23, blink_time))
+
+
+func _light(delta: float, weight: float) -> void:
+	var active: bool = not level.player.frozen and beam.visible and level.quiet_for(3.0) \
+		and not level.inv.is_open and not level.note_panel.visible and not level.tv_scare \
+		and level.haunts.phone_state != "ringing" and not level.hallp.holding
+	var gain := _blink(delta, active and weight > 0.9 and level.lamp_done and level.haunts.armed.is_empty())
+	near_gain = lerpf(near_gain, near_target if active else 1.0, 1.0 - exp(-delta * 12.0))
+	beam.light_energy *= lerpf(1.0, 0.88 * near_gain * gain, weight)
+	# Небольшое запаздывание луча. При телепорте и в катсценах луч сразу по центру.
+	var forward := -cam.global_basis.z
+	if not active or aim.dot(forward) < 0.7:
+		aim = forward
+	aim = aim.lerp(forward, 1.0 - exp(-delta * 18.0)).normalized()
+	var local := cam.global_basis.inverse() * aim
+	var wanted := original_rotation + Vector3(local.y, -local.x, 0).limit_length(0.13) * (0.26 * weight)
+	if not beam.rotation.is_equal_approx(wanted):
+		beam.rotation = wanted
+	var t: float = level.time_now
+	# Медленные тени веток. Не пересчитывать карты теней на каждом кадре.
+	if t < next_sway or weight < 0.85:
+		return
+	next_sway = t + 0.10
+	var sway := 0.04 * sin(t * 0.51) + 0.013 * sin(t * 1.32)
+	moons[0].rotation.z = sway
+	moons[1].rotation.z = -sway * 0.8
+
+
+func _process(delta: float) -> void:
 	var pos := cam.global_position
 	var in_house := absf(pos.x) < 3.5 and pos.y > -0.25 and pos.y < 3.5
 	var weight := smoothstep(-6.4, -5.6, pos.z) * (1.0 - smoothstep(0.0, 1.8, pos.z)) if in_house else 0.0
 	if weight > 0.0:
-		beam.light_energy *= lerpf(1.0, 0.82, weight)
+		if last_weight <= 0.0:
+			beam.light_projector = reflector
+			aim = -cam.global_basis.z
+		_light(delta, weight)
+	elif last_weight > 0.0:
+		beam.light_projector = original_projector
+		beam.rotation = original_rotation
+		near_gain = 1.0
+		blink_time = -1.0
+		for moon in moons:
+			moon.rotation.z = 0.0
 	# Дальние комнаты целиком за закрытой дверью. Восстановить обзор до её открытия.
 	var limit := minf(original_far, 14.0) if weight > 0.0 and not level.door1_open else original_far
 	if cam.far != limit and (last_weight > 0.0 or weight > 0.0):
@@ -47,6 +144,8 @@ func _process(_delta: float) -> void:
 		env.fog_density = lerpf(original_fog.x, 0.018, weight)
 		env.volumetric_fog_density = lerpf(original_fog.y, 0.026, weight)
 	beam.spot_angle = lerpf(original_beam.spot_angle, 29.0, weight)
+	beam.light_size = lerpf(original_beam.light_size, 0.065, weight)
+	beam.light_specular = lerpf(original_beam.light_specular, 0.69, weight)
 	beam.spot_angle_attenuation = lerpf(original_beam.spot_angle_attenuation, 0.83, weight)
 	beam.spot_attenuation = lerpf(original_beam.spot_attenuation, 0.98, weight)
 	beam.shadow_bias = lerpf(original_beam.shadow_bias, 0.055, weight)
@@ -55,6 +154,7 @@ func _process(_delta: float) -> void:
 
 
 func _materials() -> void:
+	_surfaces()
 	for name_in_scene in ["TVStandSoviet", "ServantSoviet", "ServantDoor", "ServantDoor2"]:
 		var obj := level.get_node_or_null(name_in_scene)
 		if not obj:
@@ -81,10 +181,39 @@ func _materials() -> void:
 				mat.set_shader_parameter("rough_tex", src.roughness_texture)
 				mat.set_shader_parameter("metal_tex", src.metallic_texture)
 				mat.set_shader_parameter("fabric", fabric)
+				mat.set_shader_parameter("rug", label == "Rug")
+				mat.set_shader_parameter("leather", label in ["Sofa", "Armchair"] and not fabric)
+				mat.set_shader_parameter("seat", "pillow" in String(mi.name))
+				mat.set_shader_parameter("table", label == "TeaTable")
+				mat.set_shader_parameter("porcelain", porcelain)
+				mat.set_shader_parameter("teacup", label == "TeaGlass")
+				mat.set_shader_parameter("brass", label == "Gramophone" and mi.name == &"gramophone")
 				mat.set_shader_parameter("bakelite", label == "TV/Body")
 				mat.set_shader_parameter("matte", 0.32 if porcelain or label == "LampTall" else 0.17)
 				mat.set_shader_parameter("brightness", 0.67 if porcelain else (0.86 if fabric else 1.0))
 				mi.set_surface_override_material(i, mat)
+
+
+func _surfaces() -> void:
+	var boards := ShaderMaterial.new()
+	boards.shader = FLOOR
+	boards.set_shader_parameter("rug_inverse", level.get_node("Rug").global_transform.affine_inverse())
+	for suffix in ["00", "01", "10", "11"]:
+		for mi in level.get_node("LivingFloor" + suffix).find_children("*", "MeshInstance3D", true, false):
+			var wood := mi.get_active_material(0) as StandardMaterial3D
+			if wood:
+				boards.set_shader_parameter("base_tex", wood.albedo_texture)
+				boards.set_shader_parameter("normal_tex", wood.normal_texture)
+				boards.set_shader_parameter("rough_tex", wood.roughness_texture)
+				mi.set_surface_override_material(0, boards)
+	# Материалы общие для нескольких стен. В шейдере проверяется сторона перегородки.
+	const interior := preload("res://scripts/interior.gd")
+	for label in interior.ROOMS.living.ceil + interior.ROOMS.living.walls + ["Door1Wall", "Wall11", "Wall12"]:
+		for mi in level.get_node(label).find_children("*", "MeshInstance3D", true, false):
+			for i in mi.mesh.get_surface_count():
+				var mat := mi.get_active_material(i) as ShaderMaterial
+				if mat and mat.shader in [interior.WALL_SHADER, interior.CEIL_SHADER]:
+					mat.set_shader_parameter("living_finish", true)
 
 
 func _television() -> void:
