@@ -2017,6 +2017,8 @@
 !/scripts/jaw_open.gd.uid
 !/scripts/level.gd
 !/scripts/level.gd.uid
+!/scripts/living_cinema.gd
+!/scripts/living_cinema.gd.uid
 !/scripts/living_furniture.gd
 !/scripts/living_furniture.gd.uid
 !/scripts/living_optics.gd

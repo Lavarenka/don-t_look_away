@@ -264,6 +264,7 @@ SET_02,Medium,Среднее
 SET_03,High,Высокое
 SET_04,Ultra,Ультра
 SET_05,Ultra+,Ультра+
+SET_06,Cinematic,Кинематографический
 A_STAND,E — put something here,E — поставить сюда
 INV_PUT,E — put here: %s,E — поставить: %s
 BR_OBJ2,Find a light,Найди свет

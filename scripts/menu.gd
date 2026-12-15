@@ -655,7 +655,7 @@ func _page_settings() -> void:
 	var upd := func(): gb.text = tr("MENU_08") + tr(SETTINGS.NAMES[SETTINGS.get_quality()])
 	upd.call()
 	gb.pressed.connect(func():
-		SETTINGS.set_quality((SETTINGS.get_quality() + 4) % 5)   # ультра+ → ультра → высокое → среднее → низкое → ультра+
+		SETTINGS.set_quality(posmod(SETTINGS.get_quality() - 1, SETTINGS.NAMES.size()))
 		upd.call()
 		SETTINGS.apply(null, _grain_mat, SETTINGS.get_quality()))
 	var vb := _button("", func(): pass)

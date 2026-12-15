@@ -1,15 +1,16 @@
 extends RefCounted
-## Настройки графики: 0 — низкое, 1 — среднее, 2 — высокое, 3 — ультра, 4 — ультра+ (для мощных ПК).
+## Индексы уровней графики сохраняются между версиями игры.
 ## Сохраняются в user://settings.cfg (папка сохранений игры).
 
-const NAMES := ["SET_01", "SET_02", "SET_03", "SET_04", "SET_05"]
+const NAMES := ["SET_01", "SET_02", "SET_03", "SET_04", "SET_05", "SET_06"]
+const CINEMATIC := 5
 const PATH := "user://settings.cfg"
 
 
 static func get_quality() -> int:
 	var cf := ConfigFile.new()
 	if cf.load(PATH) == OK:
-		return clampi(int(cf.get_value("graphics", "quality", 2)), 0, 4)
+		return clampi(int(cf.get_value("graphics", "quality", 2)), 0, NAMES.size() - 1)
 	return 2
 
 
@@ -77,12 +78,13 @@ static func film_grade(c: Color) -> Color:
 
 ## Применить к окружению уровня и к шейдеру «камеры».
 static func apply(env: Environment, post: ShaderMaterial, q: int) -> void:
+	var cine := q == CINEMATIC
 	if env:
 		# мягкий отражённый свет (только «высокое»)
 		env.sdfgi_enabled = q >= 2
 		env.sdfgi_use_occlusion = true
 		env.sdfgi_cascades = 4 if q >= 3 else 2
-		env.sdfgi_min_cell_size = 0.1
+		env.sdfgi_min_cell_size = 0.065 if cine else 0.1
 		env.sdfgi_energy = 0.9
 		# отражённый свет от стен и пола (SSIL) — с «среднего»; на «высоком» ещё и SDFGI
 		env.ssil_enabled = q >= 1
@@ -103,11 +105,11 @@ static func apply(env: Environment, post: ShaderMaterial, q: int) -> void:
 		# отражения в реальном времени (SSR): в лаковом полу, в чёрной воде, в стекле и фарфоре отражаются
 		# свеча и луч фонаря — только то, что освещено, поэтому темнота остаётся темнотой
 		env.ssr_enabled = q >= 2
-		env.ssr_max_steps = 128 if q >= 4 else 64
+		env.ssr_max_steps = 192 if cine else (128 if q >= 4 else 64)
 		env.ssr_fade_in = 0.15
 		env.ssr_fade_out = 2.0
-		env.ssr_depth_tolerance = 0.25
-		if q >= 4:
+		env.ssr_depth_tolerance = 0.12 if cine else 0.25
+		if q == 4:
 			env.sdfgi_cascades = 6
 	if post:
 		post.set_shader_parameter("fx", 1.0 if q >= 1 else 0.6)
@@ -121,10 +123,8 @@ static func apply(env: Environment, post: ShaderMaterial, q: int) -> void:
 		vp.root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 		vp.root.anisotropic_filtering_level = Viewport.ANISOTROPY_16X if ultra else Viewport.ANISOTROPY_4X
 		vp.root.mesh_lod_threshold = 0.0 if ultra else 1.0          # ультра: модели всегда в полной детализации
-		# ультра+: кадр считается в 1.3 раза крупнее и сжимается (суперсэмплинг), сглаживание 8×
-		vp.root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		vp.root.scaling_3d_scale = 1.3 if q >= 4 else 1.0
-		if q >= 4:
+		# Масштаб задаётся отдельно в apply_general. В кино используем 4× + TAA.
+		if q == 4:
 			vp.root.msaa_3d = Viewport.MSAA_8X
 		vp.root.use_debanding = q >= 3                               # без «ступенек» в тёмных градиентах
 	# тени, затенение углов и объёмный туман — качество задаётся на весь рендер
@@ -133,14 +133,18 @@ static func apply(env: Environment, post: ShaderMaterial, q: int) -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if hi else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if hi else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_ULTRA if hi else RenderingServer.ENV_SSAO_QUALITY_MEDIUM, not hi, 0.5, 3 if hi else 2, 50.0, 300.0)
-	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH if hi else RenderingServer.ENV_SSIL_QUALITY_MEDIUM, not hi, 0.5, 4, 50.0, 300.0)
-	RenderingServer.environment_set_volumetric_fog_volume_size(192 if q >= 4 else (128 if hi else 64), 192 if q >= 4 else (128 if hi else 64))
+	var ssil := RenderingServer.ENV_SSIL_QUALITY_HIGH if hi else RenderingServer.ENV_SSIL_QUALITY_MEDIUM
+	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_ULTRA if cine else ssil, not hi, 0.75 if cine else 0.5, 4, 50.0, 300.0)
+	var fog_size := 192 if q >= 4 else (128 if hi else 64)
+	RenderingServer.environment_set_volumetric_fog_volume_size(fog_size, fog_size)
 	RenderingServer.environment_set_volumetric_fog_filter_active(q >= 3)       # столб света мягкий, без «зерна»
-	RenderingServer.environment_set_ssr_roughness_quality(RenderingServer.ENV_SSR_ROUGHNESS_QUALITY_HIGH if q >= 4 else RenderingServer.ENV_SSR_ROUGHNESS_QUALITY_MEDIUM)
+	var rays := int(ProjectSettings.get_setting("rendering/global_illumination/sdfgi/probe_ray_count"))
+	if q >= 4:
+		rays = RenderingServer.ENV_SDFGI_RAY_COUNT_128 if cine else RenderingServer.ENV_SDFGI_RAY_COUNT_64
+	RenderingServer.environment_set_sdfgi_ray_count(rays)
 	if q >= 4:
 		RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
 		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
-		RenderingServer.environment_set_sdfgi_ray_count(RenderingServer.ENV_SDFGI_RAY_COUNT_64)
 
 
 # ---------------- язык ----------------

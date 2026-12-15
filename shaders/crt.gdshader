@@ -9,6 +9,7 @@ uniform float has_img = 0.0;
 uniform float bulge = 0.012;            // насколько стекло выпирает в центре (м)
 uniform float glow = 0.85;
 uniform bool aged_tube = false;
+uniform bool cinema = false;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -64,6 +65,16 @@ void fragment() {
 		SPECULAR = 0.22;
 		pic = pic / (1.0 + 0.54 * pic);
 		pic *= vec3(0.95, 1.0, 0.99) * (1.0 - edge * 0.22);
+		if (cinema) {
+			// Дуги от протирки стекла и пыль, оставшаяся по краям рамки.
+			float arc = length(uv - vec2(0.39, 1.27));
+			float wipe = vnoise(vec2(arc * 187.0, uv.x * 5.0));
+			float dust = vnoise(uv * 41.0) * edge + vnoise(uv * 9.0) * 0.28;
+			ROUGHNESS = 0.255 + 0.11 * wipe + 0.19 * dust;
+			SPECULAR = 0.285;
+			ALBEDO += vec3(0.029, 0.026, 0.021) * dust;
+			pic *= 1.0 - 0.13 * dust;
+		}
 	}
 	EMISSION = pic * glow;
 }

@@ -5,6 +5,8 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D rough_tex : filter_linear_mipmap;
 uniform sampler2D metal_tex : filter_linear_mipmap;
 uniform bool fabric = false;
+uniform bool cinema = false;
+uniform bool lamp = false;
 uniform bool bakelite = false;
 uniform bool leather = false;
 uniform bool seat = false;
@@ -105,6 +107,29 @@ void fragment() {
 		base *= 1.0 - 0.88 * grille;
 		rough = mix(rough, 0.58, 0.55);
 		metal *= 0.18;
+	}
+	if (lamp && local_pos.y > 1.72) {
+		// Свет сквозь льняной абажур, с тенью каркаса и плетением.
+		float h = local_pos.y;
+		float angle = atan(local_pos.z,local_pos.x);
+		float rib = smoothstep(0.93, 0.997, cos(10.0 * angle));
+		float linen = smoothstep(1.74,1.785,h) * (1.0 - smoothstep(2.14,2.18,h));
+		float glow = exp(-31.0 * (h - 1.97) * (h - 1.97));
+		float fibers = texture(rough_tex, UV * 9.0).r;
+		float through = clamp(dot(base,vec3(0.55,0.95,0.35)), 0.05, 1.0);
+		base *= mix(vec3(1.0),vec3(0.31,0.185,0.11),linen);
+		EMISSION = vec3(1.0,0.345,0.087) * (0.12 + 0.78 * glow) * through
+			* linen * (0.79 + fibers * 0.39) * (1.0 - 0.52 * rib);
+	}
+	if (cinema && (leather || fabric)) {
+		vec2 micro = texture(normal_tex, UV * 19.4).xy - 0.5;
+		float pores = texture(rough_tex, UV * 14.6).r;
+		bump.xy += micro * (fabric ? 0.12 : 0.28);
+		rough = clamp(rough + (pores - 0.55) * 0.26 - (leather ? 0.09 : 0.0), 0.32, 1.0);
+		if (fabric) {
+			float fuzz = pow(1.0 - clamp(dot(NORMAL,VIEW),0.0,1.0),3.0);
+			base *= 0.92 + 0.21 * pores + 0.43 * fuzz;
+		}
 	}
 	ALBEDO = base;
 	NORMAL_MAP = bump;

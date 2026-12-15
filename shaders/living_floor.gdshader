@@ -4,6 +4,7 @@ uniform sampler2D base_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D rough_tex : filter_linear_mipmap;
 uniform mat4 rug_inverse;
+uniform bool cinema = false;
 varying vec2 floor_pos;
 
 void vertex() {
@@ -48,4 +49,12 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.17;
 	ROUGHNESS = clamp(0.19 + 0.34*r + 0.28*lacquer + 0.13*scratch, 0.27,0.9);
 	SPECULAR = 0.36;
+	if (cinema) {
+		vec2 grain = vec2(scuff.x, scuff.y * 6.0);
+		float scuffs = texture(rough_tex, grain * 0.91).r;
+		vec2 pores = texture(normal_tex, p * 2.8).rg - 0.5;
+		NORMAL_MAP.xy += 0.14 * pores;
+		ROUGHNESS = clamp(0.145 + 0.29*r + 0.20*lacquer + 0.18*scratch + 0.13*scuffs, 0.22, 0.82);
+		SPECULAR = 0.46;
+	}
 }

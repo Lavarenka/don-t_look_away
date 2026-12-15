@@ -8,6 +8,7 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform float red = 0.0;
 uniform float fx = 1.0;
 uniform float living = 0.0;
+uniform float cinema = 0.0;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -26,13 +27,19 @@ void fragment() {
 	col.r = texture(screen_tex, duv + off).r;
 	col.g = texture(screen_tex, duv).g;
 	col.b = texture(screen_tex, duv - off).b;
+	// Мягкая компенсация размытия TAA. Ограничиваем ореол вокруг ярких деталей.
+	if (cinema > 0.0) {
+		vec3 detail = col - textureLod(screen_tex, duv, 1.35).rgb;
+		col += cinema * 0.48 * clamp(detail, vec3(-0.045), vec3(0.045));
+	}
 
 	// холодная цветокоррекция: приглушённые цвета, сине-зелёные тени
 	float l = dot(col, vec3(0.299, 0.587, 0.114));
-	col = mix(vec3(l), col, mix(0.85, 0.55, fx));
+	col = mix(vec3(l), col, mix(0.85, 0.55, fx) + cinema * 0.29);
 	vec3 shadows = vec3(0.0, 0.018, 0.028) * fx;
 	col = col * mix(vec3(1.0), vec3(0.9, 1.0, 1.04), fx) + shadows * (1.0 - smoothstep(0.0, 0.35, l));
 	col = pow(max(col, vec3(0.0)), vec3(mix(1.0, 1.08, fx)));
+	col *= mix(vec3(1.0), vec3(1.09, 1.0, 0.96), cinema * smoothstep(0.09, 0.5, l));
 
 	// виньетка
 	float d = sqrt(r2);
@@ -43,7 +50,7 @@ void fragment() {
 
 	// зерно и редкое «дыхание» яркости, как у старой камеры
 	float n = hash(uv * 1000.0 + fract(TIME * 37.0) * 17.0);
-	col += (n - 0.5) * (0.04 + 0.05 * fx) * mix(1.0, 0.36, living);
+	col += (n - 0.5) * (0.04 + 0.05 * fx) * (mix(1.0, 0.36, living) - 0.19 * cinema);
 	col *= 1.0 + 0.015 * fx * sin(TIME * 23.0) * step(0.97, hash(vec2(floor(TIME * 8.0), 1.0)));
 
 	// за краями искажённого кадра — чёрное
