@@ -109,17 +109,15 @@ void fragment() {
 		metal *= 0.18;
 	}
 	if (lamp && local_pos.y > 1.72) {
-		// Свет сквозь льняной абажур, с тенью каркаса и плетением.
+		// Обесточенный абажур. Плетение и каркас видны в отражённом свете.
 		float h = local_pos.y;
 		float angle = atan(local_pos.z,local_pos.x);
 		float rib = smoothstep(0.93, 0.997, cos(10.0 * angle));
 		float linen = smoothstep(1.74,1.785,h) * (1.0 - smoothstep(2.14,2.18,h));
-		float glow = exp(-31.0 * (h - 1.97) * (h - 1.97));
 		float fibers = texture(rough_tex, UV * 9.0).r;
-		float through = clamp(dot(base,vec3(0.55,0.95,0.35)), 0.05, 1.0);
-		base *= mix(vec3(1.0),vec3(0.31,0.185,0.11),linen);
-		EMISSION = vec3(1.0,0.345,0.087) * (0.12 + 0.78 * glow) * through
-			* linen * (0.79 + fibers * 0.39) * (1.0 - 0.52 * rib);
+		vec3 cloth = vec3(0.44,0.38,0.30) * (0.8 + fibers * 0.32) * (1.0 - 0.35 * rib);
+		base *= mix(vec3(1.0), cloth, linen);
+		rough = mix(rough, 0.92, linen);
 	}
 	if (cinema && (leather || fabric)) {
 		vec2 micro = texture(normal_tex, UV * 19.4).xy - 0.5;

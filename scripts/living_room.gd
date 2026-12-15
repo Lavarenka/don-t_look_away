@@ -49,6 +49,9 @@ func setup(l: Node) -> void:
 		var moon := l.get_node(id) as SpotLight3D
 		moon.light_projector = branches
 		moon.light_size = 0.035
+		# Оставляем рисунок веток на полу, без яркой синей пелены в воздухе.
+		moon.light_volumetric_fog_energy = 2.1
+		moon.light_color = Color("788db8")
 		moon.shadow_normal_bias = 2.0
 		moon.shadow_bias = 0.13
 		moons.append(moon)
@@ -59,7 +62,7 @@ func setup(l: Node) -> void:
 	if cinematic:
 		preload("res://scripts/living_cinema.gd").setup(l)
 	_materials()
-	l.get_node("MoonFill").light_energy = 0.43
+	l.get_node("MoonFill").light_energy = 0.16
 
 
 func _physics_process(_delta: float) -> void:
@@ -100,7 +103,7 @@ func _light(delta: float, weight: float) -> void:
 		and level.haunts.phone_state != "ringing" and not level.hallp.holding
 	var gain := _blink(delta, active and weight > 0.9 and level.lamp_done and level.haunts.armed.is_empty())
 	near_gain = lerpf(near_gain, near_target if active else 1.0, 1.0 - exp(-delta * 12.0))
-	beam.light_energy *= lerpf(1.0, (0.72 if cinematic else 0.88) * near_gain * gain, weight)
+	beam.light_energy *= lerpf(1.0, (0.54 if cinematic else 0.60) * near_gain * gain, weight)
 	# Небольшое запаздывание луча. При телепорте и в катсценах луч сразу по центру.
 	var forward := -cam.global_basis.z
 	if not active or aim.dot(forward) < 0.7:
@@ -149,11 +152,11 @@ func _process(delta: float) -> void:
 	if level.phase not in ["attic", "floor2"]:
 		env.fog_density = lerpf(original_fog.x, 0.010 if cinematic else 0.018, weight)
 		env.volumetric_fog_density = lerpf(original_fog.y, 0.019 if cinematic else 0.026, weight)
-	beam.spot_angle = lerpf(original_beam.spot_angle, 29.0, weight)
+	beam.spot_angle = lerpf(original_beam.spot_angle, 24.0, weight)
 	beam.light_size = lerpf(original_beam.light_size, 0.047 if cinematic else 0.065, weight)
 	beam.light_specular = lerpf(original_beam.light_specular, 0.69, weight)
-	beam.spot_angle_attenuation = lerpf(original_beam.spot_angle_attenuation, 0.83, weight)
-	beam.spot_attenuation = lerpf(original_beam.spot_attenuation, 0.98, weight)
+	beam.spot_angle_attenuation = lerpf(original_beam.spot_angle_attenuation, 1.35, weight)
+	beam.spot_attenuation = lerpf(original_beam.spot_attenuation, 1.23, weight)
 	beam.shadow_bias = lerpf(original_beam.shadow_bias, 0.055, weight)
 	beam.shadow_normal_bias = lerpf(original_beam.shadow_normal_bias, 1.45, weight)
 	beam.light_volumetric_fog_energy = lerpf(original_beam.light_volumetric_fog_energy, 1.6, weight)
@@ -183,7 +186,7 @@ func _materials() -> void:
 				var mat := ShaderMaterial.new()
 				mat.shader = DETAIL
 				mat.set_shader_parameter("cinema", cinematic)
-				mat.set_shader_parameter("lamp", cinematic and label == "LampTall")
+				mat.set_shader_parameter("lamp", label == "LampTall")
 				mat.set_shader_parameter("base_tex", src.albedo_texture)
 				mat.set_shader_parameter("normal_tex", src.normal_texture)
 				mat.set_shader_parameter("rough_tex", src.roughness_texture)
@@ -229,7 +232,7 @@ func _television() -> void:
 	var tv := level.get_node("TV") as Node3D
 	level.tv_mat.set_shader_parameter("aged_tube", true)
 	level.tv_light.light_size = 0.12
-	level.tv_light.omni_range = 4.2
+	level.tv_light.omni_range = 3.65
 	level.tv_light.light_specular = 0.16
 	# Сохранить узел и точку наведения для выключателя.
 	tv.get_node("PowerButton").visible = false

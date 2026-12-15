@@ -44,6 +44,10 @@ void fragment() {
 	// виньетка
 	float d = sqrt(r2);
 	col *= smoothstep(0.9 - red * 0.2, 0.22 + 0.08 * (1.0 - fx), d);
+	// В зале сохраняем полутона в тенях и яркость кинескопа.
+	float dark = living * (1.0 - smoothstep(0.22, 0.74, l));
+	col *= mix(vec3(1.0), vec3(0.76, 0.83, 0.86), dark);
+	col *= 1.0 - 0.26 * dark * smoothstep(0.20, 0.56, d);
 
 	// красная пелена
 	col = mix(col, vec3(l * 1.4, 0.0, 0.0), red * 0.5);

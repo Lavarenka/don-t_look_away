@@ -6,34 +6,6 @@ static func setup(level: Node) -> void:
 		for obj in level.get_node(label).find_children("*", "MeshInstance3D", true, false):
 			_round_upholstery(obj)
 
-	# Рассеянный свет ткани и два открытых края абажура.
-	var lamp := level.get_node("LampTall") as Node3D
-	var shade := OmniLight3D.new()
-	shade.name = "LinenGlow"
-	shade.position.y = 1.96
-	shade.light_color = Color("ffab63")
-	shade.light_energy = 0.27
-	shade.light_size = 0.23
-	shade.light_specular = 0.25
-	shade.light_volumetric_fog_energy = 0.32
-	shade.omni_range = 3.1
-	lamp.add_child(shade)
-	for up in [false, true]:
-		var light := SpotLight3D.new()
-		light.name = "CeilingWash" if up else "ReadingLight"
-		light.position.y = 2.16 if up else 1.74
-		light.rotation.x = PI * (0.5 if up else -0.5)
-		light.light_color = Color("ffbd77")
-		light.light_energy = 0.32 if up else 1.55
-		light.light_size = 0.085
-		light.spot_range = 1.6 if up else 3.6
-		light.spot_angle = 57.0 if up else 82.0
-		light.spot_angle_attenuation = 1.75
-		light.light_volumetric_fog_energy = 0.48
-		light.shadow_enabled = not up
-		light.shadow_bias = 0.045
-		light.shadow_normal_bias = 1.1
-		lamp.add_child(light)
 	level.tv_mat.set_shader_parameter("cinema", true)
 	level.tv_light.light_size = 0.21
 	level.tv_light.light_color = Color("91c5ff")
