@@ -634,9 +634,13 @@ func _say(t: String, sec := 3.5) -> void:
 	if thoughts:
 		thoughts.on_say(t)
 	msg_label.text = tr(t)
-	_voice(t)
+	var line_length := 0.0
+	if living_audio and living_audio.attenuation > 0.5:
+		line_length = living_audio.speak(t)
+	else:
+		_voice(t)
 	msg_label.modulate.a = 1.0
-	msg_timer = sec
+	msg_timer = maxf(sec, line_length)
 	# есть озвучка — субтитр держится, пока звучит голос
 	var st := SETTINGS.voice(t)
 	if st:
@@ -689,12 +693,23 @@ func _stream(n: String) -> AudioStream:
 func _sfx(n: String, db := 0.0, pitch := 1.0, force := false) -> void:
 	if hush and not force:
 		return
-	if n == "sting":                  # скрипичный «удар» при испуге убран — вместо него шёпот у самого уха
+	if n == "sting" and (not living_audio or living_audio.attenuation <= 0.5):                  # скрипичный «удар» при испуге убран — вместо него шёпот у самого уха
 		n = "whisper"
 		db -= 3.0
 	if n in LOUD and db > -12.0:
 		last_loud = time_now
-	if living_audio.attenuation >= 1.0:
+	if living_audio and living_audio.attenuation > 0.5:
+		match n:
+			"click": living_audio.near("switch", -14, clampf(pitch, 0.83, 1.14))
+			"pickup": living_audio.near("key", -10)
+			"page": living_audio.paper()
+			"door": living_audio.at("door", Vector3(0, 1.1, -5.87), -7)
+			"knock": living_audio.at(living_audio.variant("tap", 3), Vector3(0, 1.1, -5.87), -10)
+			"whisper", "whisper_harsh": living_audio.close_breath()
+			"heartbeat": living_audio.near("pulse", -13)
+			"sting": living_audio.near("shade", -11)
+			"drag": living_audio.at("drag", shade.global_position, -10)
+			"scream": living_audio.near("rupture", -6)
 		return
 	var p := AudioStreamPlayer.new()
 	p.stream = _stream(n)
@@ -713,7 +728,15 @@ func _sfx3d(n: String, pos: Vector3, db := 0.0, pitch := 1.0, force := false) ->
 		return
 	if n in LOUD and db > -12.0:
 		last_loud = time_now
-	if living_audio.attenuation >= 1.0:
+	if living_audio and living_audio.attenuation > 0.5:
+		match n:
+			"step0", "step1", "step2", "step3": living_audio.at(living_audio.variant("floor", 4), pos, db - 4.0, pitch)
+			"knock": living_audio.at(living_audio.variant("tap", 3), pos, db - 8.0)
+			"whisper": living_audio.at(living_audio.variant("breath", 2), pos, db - 6.0, pitch)
+			"whoosh": living_audio.at("shade", pos, db - 5.0, pitch)
+			"breath_dark": living_audio.close_breath()
+			"door": living_audio.at("door", pos, db)
+			"creak": living_audio.at(living_audio.variant("board", 3), pos, db - 4.0, maxf(0.75, pitch))
 		return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = _stream(n)
@@ -727,6 +750,9 @@ func _sfx3d(n: String, pos: Vector3, db := 0.0, pitch := 1.0, force := false) ->
 
 
 func _on_step() -> void:
+	if living_audio.attenuation > 0.5:
+		living_audio.step()
+		return
 	_sfx("step%d" % (randi() % 4), -10.0, randf_range(0.9, 1.1), true)     # свои шаги слышны всегда
 	if randf() < 0.07:
 		_sfx("creak", -18.0, randf_range(0.8, 1.2))
@@ -793,6 +819,7 @@ func _interact() -> void:
 		"note2":
 			_show_note(NOTE2_TEXT)
 		"photo1", "photo2", "photo3":
+			living_audio.paper()
 			# фото с подписью на обороте — и в инвентарь, во вкладку записок
 			var n := int(t.right(1)) - 1
 			var key := "LVL_%d" % (13 + n)
@@ -804,7 +831,7 @@ func _interact() -> void:
 		"tv_off":
 			_tv_power(false)
 		"servant":
-			_sfx("knock", -14.0, 1.6)
+			living_audio.at("latch", $Servant.global_position + Vector3.UP, -12, 0.84)
 			_say("LVL_16")
 		"key":
 			key_node.visible = false
@@ -1320,7 +1347,7 @@ func _update_tv(delta: float) -> void:
 		# его передача (по порядку лет на фото): пустое кресло поворачивается к экрану
 		tv_found.append(channel)
 		code_progress = tv_found.size()
-		_sfx3d("knock", $Servant.global_position, -6.0, 2.0)
+		living_audio.at("latch", $Servant.global_position + Vector3.UP, -7, 0.94 + 0.05*code_progress)
 		hallp.tv_found(code_progress)
 		if code_progress == 1 and not events.has("behind"):
 			# дыхание за спиной: призрак стоит прямо за игроком
@@ -1331,7 +1358,8 @@ func _update_tv(delta: float) -> void:
 			events["chair"] = true
 			events["peek_wait"] = true
 		elif code_progress >= CHANNEL_CODE.size():
-			await get_tree().create_timer(1.6).timeout
+			living_audio.near("swell", -16)
+			await get_tree().create_timer(1.6, false).timeout
 			_solve_tv()
 	elif channel in CHANNEL_CODE and code_progress > 0 and not tv_found.has(channel):
 		# его канал, но не по порядку — кресло со скрипом отворачивается обратно
@@ -1375,16 +1403,16 @@ func _solve_tv() -> void:
 	_tv_pic(Color(0.8, 0.75, 0.7), 0.15)
 	_tv_img(load("res://textures/scare_face.png"))
 	tv_light.light_energy = 3.0
-	_sfx("scream", -6.0, 1.3)
-	_sfx("sting", -2.0)
+	last_loud = time_now
+	living_audio.at("rupture", tv_screen.global_position, -6)
+	living_audio.near("pulse", -13)
 	player.shake = 0.6
 	await get_tree().create_timer(0.9).timeout
 	_tv_img(null)
 	_tv_power(false)
 	tv_scare = false
 	guest.visible = false
-	_sfx("whisper", -8.0)
-	_sfx3d("door", $Servant.global_position, -6.0, 1.4)
+	living_audio.at("cabinet", $Servant.global_position + Vector3.UP, -3)
 	create_tween().tween_property(servant_door, "rotation:y", 1.7, 1.2)
 	create_tween().tween_property(servant_door2, "rotation:y", -1.7, 1.2)
 	_set_objective("LVL_24")
@@ -1613,7 +1641,7 @@ func _process(delta: float) -> void:
 	exit_glow.emission_energy_multiplier = el.light_energy * 4.0
 
 	# случайные звуки дома
-	if time_now > next_amb and phase != "end":
+	if time_now > next_amb and phase != "end" and living_audio.attenuation < 0.5:
 		next_amb = time_now + randf_range(10.0, 20.0)
 		var r := randf()
 		var p: Vector3 = player.global_position + Vector3(randf_range(-6, 6), 1.5, randf_range(-6, 6))

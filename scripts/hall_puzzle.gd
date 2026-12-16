@@ -2,7 +2,7 @@ extends Node
 ## Загадки зала и коридора.
 ##
 ## Зал — «Шоу Гостя»: кресло Гостя стоит отвернувшись. Листаешь каналы — на «его» передаче
-## пустое кресло со скрипом поворачивается к экрану (каналы 3, 7 и 5, в любом порядке).
+## пустое кресло со скрипом поворачивается к экрану (случайные каналы в порядке лет на фото).
 ## Когда он «посмотрел» все три — сервант открывается. Задержался на чужом канале — пугалка.
 ##
 ## Коридор — осколок зеркала (Q или правая кнопка мыши): в нём видно «отражённый дом».
@@ -178,7 +178,7 @@ func _look_behind(i: int) -> void:
 ## Сбился порядок: кресло со скрипом отворачивается обратно.
 func tv_reset() -> void:
 	var chair := L.get_node_or_null("Armchair") as Node3D
-	L._sfx3d("creak", Vector3(-0.3, 0.8, -3), -2.0, 0.45)
+	L.living_audio.at("return", Vector3(-0.3, 0.48, -3), -6)
 	if chair:
 		create_tween().tween_property(chair, "rotation:y", _chair_tv + CHAIR_AWAY, 0.8).set_trans(Tween.TRANS_SINE)
 
@@ -186,7 +186,7 @@ func tv_reset() -> void:
 ## Нашли его передачу: кресло поворачивается к экрану на треть.
 func tv_found(n: int) -> void:
 	var chair := L.get_node_or_null("Armchair") as Node3D
-	L._sfx3d("creak", Vector3(-0.3, 0.8, -3), 0.0, 0.55)
+	L.living_audio.at("turn%d" % (n-1), Vector3(-0.3, 0.48, -3), -10)
 	if chair:
 		var to := _chair_tv + CHAIR_AWAY * (1.0 - n / 3.0)
 		create_tween().tween_property(chair, "rotation:y", to, 1.4).set_trans(Tween.TRANS_SINE)
@@ -199,7 +199,7 @@ func tv_mistake() -> void:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _tv_last < 15.0:
-		L._sfx("whisper", -14.0)
+		L.living_audio.at("sputter", L.tv_screen.global_position, -17)
 		return
 	_tv_last = now
 	_tv_mist += 1
@@ -208,7 +208,7 @@ func tv_mistake() -> void:
 		# взрыв помех: экран вспыхивает, короткий скачок шипения, фонарь мигает
 		L.living_audio.boost = 1.4
 		L.player.flicker = 0.6
-		L._sfx("sting", -10.0, 0.8)
+		L.living_audio.at("sputter", L.tv_screen.global_position, -9)
 		L.dwell = 0.0          # телевизор снова «шипит» помехами полторы секунды
 	elif kind == 1:
 		# в серванте кто-то стучит изнутри, лампочки фонаря захлёбываются
@@ -221,7 +221,7 @@ func tv_mistake() -> void:
 		# дыхание за спиной: призрак стоит сзади, пока не обернёшься
 		L._sfx("heartbeat", -6.0)
 		L._glance_ghost()
-		L._sfx("whisper_harsh", -4.0)
+		L.living_audio.near(L.living_audio.local("hush"), -9)
 
 
 ## Неверная свеча: портреты темнеют и трясутся в рамах, со второго раза — висят криво.

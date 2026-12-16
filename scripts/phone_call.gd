@@ -229,8 +229,22 @@ func _split(mi: MeshInstance3D) -> void:
 	_rest_xf = handset.transform
 
 
+var body_requested := false
+
+
 func preload_body() -> void:
-	ResourceLoader.load_threaded_request(BODY)
+	body_requested = ResourceLoader.load_threaded_request(BODY) == OK
+
+
+func release_unanswered() -> void:
+	# Даже если трубку не сняли, забираем результат фоновой загрузки.
+	if body_requested:
+		body_requested = false
+		ResourceLoader.load_threaded_get(BODY)
+
+
+func _exit_tree() -> void:
+	release_unanswered()
 
 
 # ---------------- витой шнур ----------------
@@ -302,7 +316,8 @@ func _bone_world(i: int) -> Transform3D:
 
 func _spawn_body() -> void:
 	var p: Node3D = L.player
-	var res: Resource = ResourceLoader.load_threaded_get(BODY) if ResourceLoader.load_threaded_get_status(BODY) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(BODY)
+	var res: Resource = ResourceLoader.load_threaded_get(BODY) if body_requested else load(BODY)
+	body_requested = false
 	body = (res as PackedScene).instantiate()
 	var k: float = p.head.position.y / EYE
 	body.scale = Vector3(k, k, k)
@@ -564,36 +579,13 @@ func _sub(key: String, sec: float) -> void:
 	L.msg_timer = sec
 
 
-## Звук «из трубки»: свой узкий шумный канал (шина Phone).
-static func phone_bus() -> String:
-	if AudioServer.get_bus_index("Phone") < 0:
-		AudioServer.add_bus()
-		var bi := AudioServer.bus_count - 1
-		AudioServer.set_bus_name(bi, "Phone")
-		AudioServer.set_bus_send(bi, "Master")
-		var hp := AudioEffectHighPassFilter.new()
-		hp.cutoff_hz = 420.0
-		AudioServer.add_bus_effect(bi, hp)
-		var lp := AudioEffectLowPassFilter.new()
-		lp.cutoff_hz = 3200.0
-		AudioServer.add_bus_effect(bi, lp)
-		var d := AudioEffectDistortion.new()
-		d.mode = AudioEffectDistortion.MODE_OVERDRIVE
-		d.drive = 0.25
-		d.post_gain = -2.0
-		AudioServer.add_bus_effect(bi, d)
-	return "Phone"
-
-
-func _play_phone(st: AudioStream, db := 0.0) -> AudioStreamPlayer:
-	var a := AudioStreamPlayer.new()
-	a.stream = st
-	a.bus = phone_bus()
-	a.volume_db = db
-	L.add_child(a)
-	a.finished.connect(a.queue_free)
-	a.play()
-	return a
+### Едва заметная дрожь трубки во время серии ударов колокольчика.
+func ring_motion(seconds: float) -> void:
+	handset.transform = _rest_xf
+	if seconds > 0.0 and seconds < 1.12:
+		var k := 1.0 - smoothstep(0.97, 1.12, seconds)
+		handset.position.y += 0.0027 * absf(sin(seconds * 55.1)) * k
+		handset.rotation.z += 0.009 * sin(seconds * 54.6) * k
 
 
 # ---------------- сама сцена ----------------
@@ -655,7 +647,7 @@ func run() -> void:
 	await g1.finished
 	await get_tree().process_frame
 	_attach()
-	L._sfx("click", -6.0, 0.8)
+	L.living_audio.handset(true)
 	var lean_grab := _lean
 	# 4) поднимает к уху: выпрямляется, голова чуть клонится к трубке
 	_look_on = false
@@ -672,15 +664,10 @@ func run() -> void:
 	await tw3.finished
 	_goal_fn = func() -> Transform3D: return _ear_xf() * _handset_in_hand.affine_inverse()
 	# в трубке
-	var line := _play_phone(L._stream("tv_static"), -26.0)
-	await get_tree().create_timer(0.9).timeout
-	var v1: AudioStream = preload("res://scripts/settings.gd").voice("PHONE_01")
-	var d1 := 3.5
-	if v1:
-		_play_phone(v1, 2.0)
-		d1 = v1.get_length()
-	else:
-		_play_phone(L._stream("phone_call"), 0.0)
+	var line: AudioStreamPlayer = L.living_audio.near("wire", -23)
+	await get_tree().create_timer(0.9, false).timeout
+	var v1: AudioStreamPlayer = L.living_audio.near(L.living_audio.local("line"), -6)
+	var d1 := v1.stream.get_length()
 	_sub("PHONE_01", d1)
 	await get_tree().create_timer(d1 + 0.8).timeout
 	if is_instance_valid(line):
@@ -703,7 +690,7 @@ func run() -> void:
 	await tw4.finished
 	await _settle_handset(home.origin, lean_grab + 0.3)
 	_detach()
-	L._sfx("click", -4.0, 0.6)
+	L.living_audio.handset(false)
 	# 6) отпускает: пальцы разжимаются, рука уходит вверх-назад и вниз, выпрямляется
 	var rel: Transform3D = _hand_now
 	var lean_now := _lean
@@ -735,19 +722,8 @@ func run() -> void:
 	fw.y = 0.0
 	fw = fw.normalized()
 	var behind: Vector3 = cam.global_position - fw * 0.7 + Vector3(0, -0.15, 0)
-	var v2: AudioStream = preload("res://scripts/settings.gd").voice("PHONE_03")
-	var d2 := 2.5
-	var a := AudioStreamPlayer3D.new()
-	a.stream = v2 if v2 else L._stream("giggle")
-	a.unit_size = 2.0
-	a.volume_db = 3.0 if v2 else -4.0
-	L.add_child(a)
-	a.global_position = behind
-	a.finished.connect(a.queue_free)
-	a.play()
-	if v2:
-		d2 = v2.get_length()
-		_sub("PHONE_03", d2)
+	var d2: float = L.living_audio.behind(behind)
+	_sub("PHONE_03", d2)
 	L._sfx("heartbeat", -8.0, 1.1)
 	p.frozen = false
 	L.busy = false

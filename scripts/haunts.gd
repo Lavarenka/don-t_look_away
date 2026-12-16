@@ -19,11 +19,11 @@ var armed: Dictionary = {}     ## событие, которое ждёт взг
 var armed_t := 0.0
 var cues := 0
 
-var tick: AudioStreamPlayer3D
 var gram: AudioStreamPlayer3D
 var ring: AudioStreamPlayer3D
 var phone_state := ""          ## "" → "ringing" → "done"
 var phone_t := 0.0
+var call_after := -1.0
 var living_t := 0.0            ## сколько секунд игрок провёл в зале
 var last_phase := ""
 ## «За спиной» в детской, сразу как вошёл: шаги и шёпот Ани прямо сзади. Откатить: BEHIND_HALL = false.
@@ -36,9 +36,6 @@ var hall_t := 0.0             ## сколько секунд игрок пров
 
 
 func _ready() -> void:
-	tick = _snd3d("clock_tick", _pos("Clock"), -16.0)
-	tick.finished.connect(func(): if not done.has("clock_stop"): tick.play())
-	tick.play()
 	var shelf := Vector3(2.58, 1.8, -3.0)
 	# id, когда взводится, куда смотреть, приманка, действие, угол, дальность, нужен ли фонарь
 	EV = [
@@ -92,8 +89,7 @@ func _pos(n: String) -> Vector3:
 func _snd3d(n: String, p: Vector3, db := 0.0, pitch := 1.0) -> AudioStreamPlayer3D:
 	var a := AudioStreamPlayer3D.new()
 	a.stream = L._stream(n)
-	# Оставляем длительность реплик и событий для сценария, убираем старые источники зала.
-	a.volume_db = -80.0 if n in ["clock_tick", "gramophone", "phone_ring"] else db
+	a.volume_db = db
 	a.pitch_scale = pitch
 	a.unit_size = 3.0
 	L.add_child(a)
@@ -102,6 +98,16 @@ func _snd3d(n: String, p: Vector3, db := 0.0, pitch := 1.0) -> AudioStreamPlayer
 
 
 func _once3d(n: String, p: Vector3, db := 0.0, pitch := 1.0) -> void:
+	if L.living_audio.attenuation > 0.5:
+		var sound: Node = L.living_audio
+		match n:
+			"creak": sound.at(sound.variant("board", 3), p, db - 5.0, clampf(pitch, 0.77, 1.13))
+			"knock", "thump": sound.at(sound.variant("tap", 3), p, db - 5.0)
+			"click": sound.at("switch", p, db - 5.0, pitch)
+			"drag": sound.at("drag", p, db - 3.0)
+			"book0", "book1", "drawer", "clink": sound.at(n, p, db - 6.0)
+			"glass": sound.at("break", p, db - 7.0)
+		return
 	var a := _snd3d(n, p, db, pitch)
 	a.finished.connect(a.queue_free)
 	a.play()
@@ -167,11 +173,15 @@ func _process(delta: float) -> void:
 	if _in_living():
 		living_t += delta
 
-	# часы бьют три раза, когда берёшь ключ, и замолкают
+	# При взятии ключа часы замолкают.
 	if L.phase == "door" and last_phase == "key" and not done.has("clock_stop"):
 		_clock_strike()
 	# телефон звонит после разгаданного телевизора
-	if L.phase == "key" and not done.has("phone") and _free() and t - last_t > GAP:
+	if L.phase == "key" and last_phase != "key":
+		call_after = t + 2.3
+	if call_after >= 0.0 and t >= call_after and L.phase in ["key", "door"] and _in_living() \
+			and not done.has("phone") and _free() and not is_instance_valid(L.living_audio.spoken):
+		call_after = -1.0
 		_phone_start()
 	last_phase = L.phase
 	if BEHIND_HALL and not done.has("hall_behind") and _in_nursery() and _free() and armed.is_empty():
@@ -180,6 +190,8 @@ func _process(delta: float) -> void:
 			_hall_behind()
 	_update_gramophone()
 	_update_phone(delta)
+	if _in_living() and (L.busy or phone_state == "ringing" or is_instance_valid(L.living_audio.spoken)):
+		return
 
 	if done.has("chair_rock") and not done.has("doll_moved") and _in_nursery() and not L.busy:
 		var doll: Node3D = L.get_node("NRockChair/NDoll")
@@ -309,16 +321,18 @@ func _gramophone_start() -> void:
 	var g: Node3D = L.get_node("Gramophone")
 	var d := _player() - g.global_position
 	create_tween().tween_property(g, "rotation:y", atan2(d.x, d.z), 1.4).set_trans(Tween.TRANS_SINE)
-	_once3d("creak", g.global_position, -6.0, 1.8)
+	L.living_audio.at("spindle", g.global_position, -12)
 	await _wait(1.0)
-	gram = _snd3d("gramophone", g.global_position + Vector3(0, 0.4, 0), -3.0)
-	gram.finished.connect(func(): if gram: gram.queue_free(); gram = null)
-	gram.play()
+	gram = L.living_audio.at("record", g.global_position + Vector3(0, 0.4, 0), -11)
 
 
 func _update_gramophone() -> void:
 	# подошёл близко — пластинка «плывёт» и обрывается
-	if gram and gram.playing and _dist(gram.global_position) < 1.3 and not done.has("gram_stop"):
+	if not is_instance_valid(gram) or not gram.playing or done.has("gram_stop"):
+		return
+	var duck: bool = L.tv_show >= 0 or L.busy or L.tv_scare or phone_state == "ringing"
+	gram.volume_db = lerpf(gram.volume_db, -26.0 if duck else -11.0, 1.0 - exp(-5.0*get_process_delta_time()))
+	if _dist(gram.global_position) < 1.3:
 		done["gram_stop"] = true
 		var g := gram
 		var gp := g.global_position
@@ -327,7 +341,7 @@ func _update_gramophone() -> void:
 		await tw.finished
 		# пластинка могла доиграть сама, пока «плыла», — тогда плеер уже удалён
 		if is_instance_valid(g):
-			g.stop()
+			g.queue_free()
 		_once3d("click", gp, 0.0, 0.6)
 		L.player.flicker = 0.3
 
@@ -355,7 +369,7 @@ func _cup_slide() -> void:
 	var cup: Node3D = L.get_node("TeaGlass")
 	var c := _pos("TeaTable")
 	var dir := Vector3(cup.global_position.x - c.x, 0, cup.global_position.z - c.z).normalized()
-	_once3d("drag", cup.global_position, -12.0, 2.2)
+	L.living_audio.at("skid", cup.global_position, -11)
 	var tw := create_tween()
 	tw.tween_property(cup, "global_position", cup.global_position + dir * 0.17, 2.2)
 	await tw.finished
@@ -373,7 +387,7 @@ func _phone_start() -> void:
 	last_t = t
 	phone_state = "ringing"
 	phone_t = 0.0
-	ring = _snd3d("phone_ring", _pos("Phone") + Vector3(0, 0.1, 0), 0.0)
+	ring = L.living_audio.emitter("ring", _pos("Phone") + Vector3(0, 0.1, 0), -7, 3.1)
 	ring.play()
 	if PHONE_SCENE and phone_scene == null:
 		phone_scene = preload("res://scripts/phone_call.gd").new()
@@ -388,12 +402,16 @@ func _update_phone(delta: float) -> void:
 	if phone_state != "ringing":
 		return
 	phone_t += delta
+	if phone_scene:
+		phone_scene.ring_motion(ring.get_playback_position() if ring.playing else 0.0)
 	if not ring.playing:
 		if phone_t < 30.0:
 			ring.play()
 		else:
 			phone_state = "done"
 			L.extra_hints.erase("phone")
+			if phone_scene:
+				phone_scene.release_unanswered()
 
 
 ## Вызывается из level.gd, когда игрок нажал E на «своей» цели.
@@ -403,15 +421,18 @@ func interact(id: String) -> void:
 		ring.stop()
 		L.extra_hints.erase("phone")
 		if phone_scene:
+			phone_scene.ring_motion(0.0)
 			await phone_scene.run()
 			return
 		L.busy = true
 		_once3d("click", _pos("Phone"), -4.0)
 		await _wait(0.6)
 		# в трубке: треск линии, тяжёлое дыхание, детский шёпот, смешок — и обрыв
-		L._sfx("phone_call", 0.0)
-		await _wait(3.6)
-		L._say("HAUNT_05", 3.4)
+		var line: AudioStreamPlayer = L.living_audio.near(L.living_audio.local("line"), -6)
+		L._say("PHONE_01", line.stream.get_length())
+		await _wait(line.stream.get_length())
+		L.living_audio.near(L.living_audio.local("behind"), -6)
+		L._say("PHONE_03", 3.4)
 		await _wait(3.2)
 		L.player.shake = 0.3
 		await _wait(1.5)
@@ -424,7 +445,7 @@ func _armchair_turn() -> void:
 	var d := _player() - ch.global_position
 	var target := atan2(d.x, d.z)
 	var diff := wrapf(target - ch.rotation.y, -PI, PI)
-	_once3d("creak", ch.global_position + Vector3(0, 0.5, 0), 0.0, 0.6)
+	L.living_audio.at("turn1", ch.global_position + Vector3(0, 0.5, 0), -6, 0.8)
 	var tw := create_tween()
 	tw.tween_property(ch, "rotation:y", ch.rotation.y + diff * 0.3, 0.5).set_trans(Tween.TRANS_SINE)
 	tw.tween_interval(0.4)
@@ -447,7 +468,7 @@ func _drawer_open() -> void:
 
 func _chandelier_swing() -> void:
 	var ch: Node3D = L.get_node("Chandelier")
-	_once3d("creak", ch.global_position, 0.0, 0.6)
+	L.living_audio.at("chain", ch.global_position, -9, 0.85)
 	var tw := create_tween()
 	for a in [0.18, -0.15, 0.12, -0.08, 0.05, -0.025, 0.0]:
 		tw.tween_property(ch, "rotation:z", a, 0.7).set_trans(Tween.TRANS_SINE)
@@ -456,7 +477,6 @@ func _chandelier_swing() -> void:
 
 func _clock_strike() -> void:
 	done["clock_stop"] = true
-	tick.stop()
 	await _wait(2.0)            # часы просто замолкают (бой убран)
 
 

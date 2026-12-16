@@ -676,6 +676,12 @@ func _announce(name_: String) -> void:
 func _play(n: String, db: float, pitch: float) -> void:
 	if L == null:
 		return
+	if L.living_audio and L.living_audio.attenuation > 0.5:
+		if n == "page":
+			L.living_audio.paper()
+		else:
+			L.living_audio.near("switch", -21, 1.23)
+		return
 	var p := AudioStreamPlayer.new()
 	p.stream = L._stream(n)
 	p.volume_db = db
