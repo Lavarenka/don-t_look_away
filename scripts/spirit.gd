@@ -48,7 +48,8 @@ const ANYA_V3 := true
 ## до вида 5 — метка anya3-before-scary (лицо вида 4 — ANYA_FACE=plain при сборке или tools/anya3/s4_paint_look4.py);
 ## до вида 6 — метка anya3-before-sleeves (рукава вида 5 — tools/anya3/s2_gown_look5.py, s4_paint_look5.py, cols_look5.py).
 ## 7 — более юное лицо, мокрые пряди до талии. 6 — исходная модель и материалы.
-const V3_LOOK := 7
+## 8 — слоистая стрижка, опора прядей на платье и коррекция опущенных рук.
+const V3_LOOK := 8
 const LOOK7_SCALE := 1.60 / 1.703
 const LOOK7 := {"model": "res://models/spirit3/look7/anya.glb", "glow_k": 0.17, "hair_spec": 0.68}
 const V3_FILES := {
@@ -97,7 +98,10 @@ var V3_TEX: Dictionary = _textures(V3_LOOK)
 
 
 static func _textures(look: int) -> Dictionary:
-	var files: Dictionary = V3_FILES[6].merged(LOOK7, true) if look == 7 else V3_FILES[look]
+	var files: Dictionary = V3_FILES[6].merged(LOOK7, true) if look >= 7 else V3_FILES[look]
+	if look == 8:
+		files.model = "res://models/spirit3/look8/anya.glb"
+		files.hair_spec = 0.83
 	return files.merged(V3_COMMON)
 
 var motion: SkeletonModifier3D
@@ -206,7 +210,7 @@ func _ready() -> void:
 		_face_loc = hr.affine_inverse() * (hr.origin + Vector3(0.0, 0.098, 0.1) / model.scale.x)
 	_blink_next = randf_range(2.0, 6.0)
 	play("idle")
-	if v3 and V3_LOOK == 7:
+	if v3 and V3_LOOK >= 7:
 		_refresh_visibility()
 
 
@@ -249,7 +253,7 @@ static func v3_shader(n: String, ghostly := false) -> Shader:
 
 func _load_v3() -> void:
 	model = load(V3_TEX.model).instantiate()
-	if V3_LOOK == 7:
+	if V3_LOOK >= 7:
 		model.scale *= LOOK7_SCALE
 	add_child(model)
 	sk = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -307,8 +311,10 @@ func _load_v3() -> void:
 					sm.shader = v3_shader("anya_mouth")
 					sm.set_shader_parameter("kind", 0)
 			sm.set_meta("v3", nm)
-			if V3_LOOK == 7:
+			if V3_LOOK >= 7:
 				sm.set_shader_parameter("look7", true)
+				if nm == "hair" and V3_LOOK == 8:
+					sm.set_shader_parameter("layered", true)
 				if nm == "skin_head":
 					sm.set_shader_parameter("head_skin", true)
 			g.set_surface_override_material(si, sm)
@@ -319,7 +325,7 @@ func _load_v3() -> void:
 
 ## v3: мимика и физика волос (после «живости» — в скелете модификаторы идут по порядку).
 func _setup_v3() -> void:
-	if V3_LOOK == 7:
+	if V3_LOOK >= 7:
 		motion = preload("res://scripts/anya_motion.gd").new()
 		sk.add_child(motion)
 	face = preload("res://scripts/spirit3_face.gd").new()
@@ -340,7 +346,7 @@ func _setup_v3() -> void:
 		hair_sim.set_end_bone_name(i, bl[bl.size() - 1])
 		hair_sim.set_extend_end_bone(i, true)
 		hair_sim.set_end_bone_direction(i, SkeletonModifier3D.BONE_DIRECTION_FROM_PARENT)
-		hair_sim.set_end_bone_length(i, float(chains[nm].end_len))
+		hair_sim.set_end_bone_length(i, float(chains[nm].end_len) * (0.47 if V3_LOOK == 8 else 1.0))
 		hair_sim.set_radius(i, float(meta.get("joint_r", 0.022)))
 		hair_sim.set_drag(i, HAIR_WET_DRAG if _hair_wet else HAIR_DRAG)
 		hair_sim.set_gravity_direction(i, Vector3.DOWN)
@@ -357,10 +363,15 @@ func _setup_v3() -> void:
 	# Вид 3 и новее: опоры подогнаны под фигуру при сборке (tools/anya3/cols.py) — в файле волос.
 	if meta.has("colliders"):
 		for c in meta.colliders:
+			var radius := float(c.r)
+			if V3_LOOK == 8:
+				match c.bone:
+					"spine02", "spine04": radius -= 0.008
+					"upperarm01_L", "upperarm01_R": radius += 0.012
 			if c.type == "ball":
-				_hair_ball(c.bone, _vec(c.at), float(c.r))
+				_hair_ball(c.bone, _vec(c.at), radius)
 			else:
-				_hair_capsule(c.bone, _vec(c.a), _vec(c.b), float(c.r))
+				_hair_capsule(c.bone, _vec(c.a), _vec(c.b), radius)
 		return
 	_hair_ball("head", Vector3(0, 1.607, 0.040), 0.108)
 	_hair_ball("head", Vector3(0, 1.525, 0.085), 0.078)
@@ -454,6 +465,9 @@ func _hair_tick(delta: float) -> void:
 func _setup_skirt() -> void:
 	skirt = preload("res://scripts/spirit3_skirt.gd").new()
 	skirt.name = "Skirt"
+	skirt.clear_hands = V3_LOOK == 8
+	if skirt.clear_hands:
+		skirt.hair_material = hair_mat
 	sk.add_child(skirt)
 	# сцены добавляют свои модификаторы позже (позы, наклоны, ИК рук) — юбка всё равно считается последней
 	sk.child_entered_tree.connect(func(n: Node) -> void:
@@ -928,7 +942,7 @@ func _alive(delta: float) -> void:
 	_hem_x += _hem_v * d
 	var to_mesh := _mi.global_basis.inverse()
 	if motion:
-		hair_mat.set_shader_parameter("hair_drag", to_mesh * _hair_x * 0.24)
+		hair_mat.set_shader_parameter("hair_drag", to_mesh * _hair_x * (0.09 if V3_LOOK == 8 else 0.24))
 		(_mi.get_active_material(0) as ShaderMaterial).set_shader_parameter("hem_drag", to_mesh * _hem_x * 0.32)
 	else:
 		_p("hair_drag", to_mesh * _hair_x)
@@ -1007,6 +1021,8 @@ func _update_look7(delta: float) -> void:
 				_far = far
 				face.active = not far
 				skirt.active = not far
+				if far and V3_LOOK == 8:
+					hair_mat.set_shader_parameter("collar", Vector3.ZERO)
 				hair_sim.active = not far
 				_vis_dirty = true
 	var attack := maxf(mouth, grimace * 0.8)

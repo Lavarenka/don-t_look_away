@@ -26,11 +26,29 @@ var _root := -1
 var _prev := []               ## сглаженные положения суставов (мир)
 var _dt := 1.0 / 60.0
 var _snap := true
+var clear_hands := false
+var _arms: Array[PackedInt32Array] = []
+var _angles := [0.0, 0.0]
+var _chest: int
+var _neck: int
+var _waist: int
+var _elbows := PackedInt32Array()
+var hair_material: ShaderMaterial
 
 
 func _ready() -> void:
 	var sk := get_skeleton()
 	_root = sk.find_bone("root")
+	if clear_hands:
+		_chest = sk.find_bone("spine01")
+		_neck = sk.find_bone("neck01")
+		_waist = sk.find_bone("spine04")
+		for side in ["L", "R"]:
+			_elbows.append(sk.find_bone("lowerarm01_" + side))
+			var ids := PackedInt32Array()
+			for prefix in ["upperarm01_", "wrist_", "finger3_1_", "finger1_3_", "finger2_3_", "finger3_3_", "finger4_3_", "finger5_3_"]:
+				ids.append(sk.find_bone(prefix + side))
+			_arms.append(ids)
 	var i := 0
 	while sk.find_bone("skirt_%d_0" % i) >= 0:
 		var bl := []
@@ -168,4 +186,91 @@ func _process_modification() -> void:
 			var b: int = bl[j]
 			var g := sk.get_bone_global_pose(b)
 			_turn(sk, b, g.basis * (_tail[ci][j] as Vector3), (pts[j + 1] as Vector3) - g.origin)
+	if clear_hands:
+		_separate_hands(sk, inv, axis, up, rot)
+		_update_cloth_bounds(sk)
 	_snap = false
+
+
+## Проверяем запястье, ладонь и пальцы по уже рассчитанным складкам.
+## Отклоняем плечо вместе с рукавом, сохраняя позу кисти и длину руки.
+func _separate_hands(sk: Skeleton3D, inv: Transform3D, axis: Vector3, up: Vector3, rot: Basis) -> void:
+	var right := rot.x.slide(up).normalized()
+	var forward := right.cross(up)
+	for side in 2:
+		var ids := _arms[side]
+		var out := right if side == 0 else -right
+		var shoulder := sk.get_bone_global_pose(ids[0]).origin
+		var wrist := sk.get_bone_global_pose(ids[1]).origin
+		# Поднятые руки (захват, бег, опора на косяк) оставляем под управлением анимации и IK.
+		var hanging := smoothstep(0.30, 0.46, (shoulder - wrist).dot(up))
+		var angle := 0.0
+		if hanging > 0.0:
+			for i in range(1, ids.size()):
+				var point := sk.get_bone_global_pose(ids[i]).origin
+				var r := 0.037 if i <= 2 else 0.019
+				var away := (point - axis).dot(out)
+				var drop := (shoulder - point).dot(up)
+				if away < 0.055 or drop < 0.24:
+					continue
+				for ci in _chains.size():
+					if (_out[ci] as Vector3).x * (1.0 if side == 0 else -1.0) < 0.1:
+						continue
+					var row: Array = _prev[ci]
+					var a := sk.get_bone_global_pose(_chains[ci][0]).origin
+					if (point - a).dot(up) > 0.085:
+						continue
+					for sample in row:
+						var b: Vector3 = inv * sample
+						if (point - b).dot(up) >= 0.0:
+							var dy := maxf((a - b).dot(up), 0.001)
+							var edge := a.lerp(b, clampf((a - point).dot(up) / dy, 0.0, 1.0))
+							var dz := absf((edge - point).dot(forward))
+							# Кость проходит внутри ткани на 15 мм. Ещё 9 мм на складки и движение.
+							var gap := (edge - point).dot(out) + r + 0.024
+							angle = maxf(angle, gap / drop * (1.0 - smoothstep(0.045, 0.105, dz)))
+							break
+						a = b
+		angle = minf(angle, 0.215) * hanging
+		if not _snap and hanging > 0.0:
+			angle = maxf(angle, float(_angles[side]) - _dt * 0.58)
+		_angles[side] = angle
+		if angle > 0.0001:
+			var arm := wrist - shoulder
+			_turn(sk, ids[0], arm, arm.rotated(out.cross(up), angle))
+
+
+## Для поднятой кисти в беге и для волос используем общие опоры на торсе.
+## Обновляем после наклонов и IK, пока доступна окончательная поза скелета.
+func _update_cloth_bounds(sk: Skeleton3D) -> void:
+	var neck := sk.get_bone_global_pose(_neck).origin
+	var chest := sk.get_bone_global_pose(_chest).origin
+	var waist := sk.get_bone_global_pose(_waist).origin
+	var l := sk.get_bone_global_pose(_arms[0][0]).origin
+	var r := sk.get_bone_global_pose(_arms[1][0]).origin
+	var forward := (l - r).cross(neck - waist).normalized()
+	for side in 2:
+		var arm := _arms[side]
+		var elbow := sk.get_bone_global_pose(_elbows[side]).origin
+		var wrist := sk.get_bone_global_pose(arm[1]).origin
+		var raised := smoothstep(0.0, 0.11, wrist.y - elbow.y)
+		if raised > 0.0:
+			var offset := 0.0
+			for i in range(1, arm.size()):
+				var p := sk.get_bone_global_pose(arm[i]).origin
+				var depth := (p - chest).dot(forward)
+				var radial := (p - chest).slide(forward).length()
+				var weight := smoothstep(0.02, 0.08, depth) * (1.0 - smoothstep(0.09, 0.19, radial))
+				offset = maxf(offset, (0.188 - depth) * weight)
+			if offset > 0.0:
+				_turn(sk, _elbows[side], wrist - elbow, wrist - elbow + forward * minf(offset, 0.08) * raised)
+	if hair_material:
+		hair_material.set_shader_parameter("collar", neck)
+		hair_material.set_shader_parameter("chest", chest)
+		hair_material.set_shader_parameter("waist", waist)
+		hair_material.set_shader_parameter("shoulder_l", l)
+		hair_material.set_shader_parameter("shoulder_r", r)
+		hair_material.set_shader_parameter("elbow_l", sk.get_bone_global_pose(_elbows[0]).origin)
+		hair_material.set_shader_parameter("elbow_r", sk.get_bone_global_pose(_elbows[1]).origin)
+		hair_material.set_shader_parameter("wrist_l", sk.get_bone_global_pose(_arms[0][1]).origin)
+		hair_material.set_shader_parameter("wrist_r", sk.get_bone_global_pose(_arms[1][1]).origin)

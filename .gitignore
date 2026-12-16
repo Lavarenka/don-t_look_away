@@ -1696,6 +1696,8 @@
 !/models/spirit3/look6/tex/gown_normal.png.import
 !/models/spirit3/look7/anya.glb
 !/models/spirit3/look7/anya.glb.import
+!/models/spirit3/look8/anya.glb
+!/models/spirit3/look8/anya.glb.import
 !/models/spirit3/tex/detail_pores.png
 !/models/spirit3/tex/detail_pores.png.import
 !/models/spirit3/tex/detail_weave.png
@@ -2334,6 +2336,7 @@
 !/textures/wallpaper/wallpaper_nursery_rough.png
 !/textures/wallpaper/wallpaper_nursery_rough.png.import
 !/tools/anya3/look7.py
+!/tools/anya3/look8.py
 !/tools/git_used.py
 !/tools/render_menu_plate.gd
 !/tools/render_menu_plate.gd.uid
