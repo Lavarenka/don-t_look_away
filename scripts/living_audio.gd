@@ -112,9 +112,9 @@ func setup(l: Node) -> void:
 	power = emitter("crt_power", tv, -7, 1.35)
 	show = emitter("show0", tv, -8, 1.65)
 	loops = [
-		emitter("trees", Vector3(-2.76, 1.5, -0.77), -20, 2.6, true),
-		emitter("rain", Vector3(2.74, 1.5, -5.2), -20, 2.5, true),
-		emitter("air", Vector3(0.0, 2.6, -3.0), -26, 4.0, true),
+		emitter("trees", Vector3(-2.76, 1.5, -0.77), -17, 2.6, true),
+		emitter("rain", Vector3(2.74, 1.5, -5.2), -17, 2.5, true),
+		emitter("air", Vector3(0.0, 2.6, -3.0), -23, 4.0, true),
 	]
 	for bed in loops:
 		bed.set_meta("base_db", bed.volume_db)
@@ -263,15 +263,15 @@ func step() -> void:
 	var soft := absf(p.x) < 1.27 and absf(p.z) < 0.82
 	var running := player.velocity.length() > 2.35
 	var pitch := rng.randf_range(0.96,1.05) * (1.06 if running else 1.0)
-	var db := (-12.0 if running else -16.0) - (4.0 if soft else 0.0)
+	var db := (-9.0 if running else -12.0) - (3.0 if soft else 0.0)
 	near(variant("pile" if soft else "floor", 4), db + rng.randf_range(-1.1, 0.7), pitch)
 	if not soft and level.time_now > next_board and rng.randf() < 0.16:
 		next_board = level.time_now + 4.0
-		at(variant("board",3), player.global_position, -18, rng.randf_range(0.88,1.08))
+		at(variant("board",3), player.global_position, -15, rng.randf_range(0.88,1.08))
 
 
 func paper() -> void:
-	near(variant("paper", 3), -18, rng.randf_range(0.94, 1.06))
+	near(variant("paper", 3), -15, rng.randf_range(0.94, 1.06))
 
 
 func handset(on: bool) -> void:
@@ -313,9 +313,9 @@ func _house(delta: float) -> void:
 		tick_time -= delta
 		if tick_time <= 0.0:
 			tick_time += 1.0
-			at("tick%d" % tick_side, level.get_node("Clock").global_position, -22.5 - focus*12.0)
+			at("tick%d" % tick_side, level.get_node("Clock").global_position, -19.5 - focus*9.0)
 			tick_side = 1 - tick_side
-	if level.busy or level.note_panel.visible or level.inv.is_open or not level.quiet_for(4.5) or focus > 0.05:
+	if level.busy or level.msg_timer > 0.0 or level.note_panel.visible or level.inv.is_open or not level.quiet_for(4.5) or focus > 0.05:
 		return
 	next_house -= delta
 	next_close -= delta
@@ -349,14 +349,14 @@ func _approach() -> void:
 		await get_tree().create_timer(0.55 - i*0.07, false).timeout
 	if _can_approach(rear,origin):
 		close_breath()
-		if rng.randf() < 0.32 and level.msg_timer <= 0.0:
+		if rng.randf() < 0.32:
 			level._say("LVL_28", 2.8)
 
 
 func _can_approach(rear: Vector3, origin: Vector3) -> bool:
 	return attenuation >= 0.95 and level.player.cam.global_basis.z.dot(rear) > 0.53 \
 		and origin.distance_to(level.player.global_position) < 1.1 and level.quiet_for(2.5) \
-		and not level.note_panel.visible and not level.inv.is_open and focus < 0.05
+		and level.msg_timer <= 0.0 and not level.note_panel.visible and not level.inv.is_open and focus < 0.05
 
 
 func _process(delta: float) -> void:
@@ -364,11 +364,12 @@ func _process(delta: float) -> void:
 	if attenuation <= 0.0:
 		return
 	_track_breath(delta)
-	var foreground: bool = level.msg_timer > 0.0 or is_instance_valid(ear_breath) or phone_active
+	# Текст на экране задерживает новые события, но не приглушает комнату.
+	var foreground := is_instance_valid(ear_breath) or phone_active
 	var duck: bool = foreground or level.busy or level.haunts.phone_state == "ringing" or level.shade.visible
 	focus = move_toward(focus, 1.0 if duck else 0.0, delta*(5.5 if duck else 1.6))
 	for bed in loops:
-		bed.volume_db = float(bed.get_meta("base_db")) - 9.0 * focus
+		bed.volume_db = float(bed.get_meta("base_db")) - 6.0 * focus
 	if level.tv_on:
 		_update_tv(delta)
 	if attenuation > 0.9:

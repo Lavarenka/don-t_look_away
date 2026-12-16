@@ -35,8 +35,9 @@ static func master_fx(reverb: bool) -> void:
 		rev.wet = 0.25
 		AudioServer.add_bus_effect(0, rev)
 	var lim := AudioEffectHardLimiter.new()          # громкие наложения не клиппуют
-	lim.ceiling_db = -0.5
-	lim.pre_gain_db = 0.0
+	# Усиливаем микс до ограничения пиков. Громкость игрока регулируется после него.
+	lim.ceiling_db = -1.0
+	lim.pre_gain_db = 6.0
 	AudioServer.add_bus_effect(0, lim)
 
 
