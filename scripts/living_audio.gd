@@ -1,6 +1,7 @@
 extends Node
 ## Звуки зала живут на отдельной шине. Остальной дом затихает только на порогах.
 const BANK := {
+	"tv_scream": preload("res://audio/living/tv_scream.wav"),
 	"air": preload("res://audio/living/air.wav"),
 	"board0": preload("res://audio/living/board0.wav"),
 	"board1": preload("res://audio/living/board1.wav"),

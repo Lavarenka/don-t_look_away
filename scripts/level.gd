@@ -1388,6 +1388,11 @@ func _update_guest(delta: float) -> void:
 				_sfx3d("creak", chair, -6.0, 0.8)
 
 
+# Два пика крика в tv_scream.wav. Захват начинается через 0,36 с, обрыв на 2,28 с.
+const TV_FLIGHT := 0.36
+const TV_ATTACK := 2.28
+
+
 ## Используем уже загруженную Аню из дверного проёма. К этому моменту её проход завершён.
 func _tv_lunge() -> void:
 	var g := pass_g
@@ -1412,10 +1417,20 @@ func _tv_lunge() -> void:
 		g._p("tv_half_size", glass.size * 0.42)
 	g.set_blood(0.8)
 	g.set_eyes(0.36)
-	g.play_from("reach", 1.2, 1.2)
+	g.play_from("reach", 1.2, 0.8)
 	g.set_process(true)
 	g.visible = true
-	g.scream(0.45)
+	g.watch_head = false
+	g.murmur = false
+	g.scream(TV_ATTACK)
+	var roll := cam.rotation.z
+	var near_plane := cam.near
+	cam.near = minf(near_plane, 0.016) # пальцы у висков попадают ближе обычной плоскости отсечения
+	var up := cam.global_basis.y
+	var pitch := asin(ahead.y)
+	var snap := func(sec: float):
+		return exp(-maxf(sec, 0.0) * 8.0) * sin(maxf(sec, 0.0) * 21.0)
+
 	var hands: Array[SkeletonModifier3D] = []
 	if g.v3:
 		for side in ["R", "L"]:
@@ -1424,17 +1439,32 @@ func _tv_lunge() -> void:
 			g.sk.add_child(hand)
 			g.sk.move_child(hand, g.face.get_index())
 			hands.append(hand)
-	var move := func(t: float):
+	var move := func(sec: float):
+		var t := minf(sec / TV_FLIGHT, 1.0)
 		var k := t * (0.65 + 0.35 * t)
+		var grab := smoothstep(0.29, 0.48, sec)
+		var pull := smoothstep(0.43, 0.63, sec) - smoothstep(0.89, 1.19, sec)
+		var second := smoothstep(1.16, 1.34, sec)
+		var jerk: float = snap.call(sec - TV_FLIGHT) - 0.55 * snap.call(sec - 1.22)
+		cam.rotation.z = roll + 0.084 * jerk + grab * (0.017 * sin(9.0 * sec) + 0.009 * sin(31.0 * sec))
 		var size := lerpf(0.56, 1.0, smoothstep(0.0, 0.84, t))
-		var tilt := lerpf(0.93, 0.06 + asin(ahead.y), smoothstep(0.30, 1.0, t))
+		var tilt := lerpf(0.93, 0.06 + pitch, smoothstep(0.30, 1.0, t))
+		tilt += grab * (0.026 * sin(17.0 * sec) - 0.065 * second)
 		var facing := lerp_angle(yaw, goal_yaw, k)
 		if from_glass:
 			facing = lerp_angle(tv_screen.global_rotation.y, facing, smoothstep(0.06, 0.62, t))
 		var rot := Basis(Vector3.UP, facing) * Basis(Vector3.RIGHT, tilt)
-		rot = rot * Basis(Vector3.BACK, -0.16 + 0.24 * t)
+		var cant := -0.16 + 0.24 * t + grab * (0.059 * sin(7.0 * sec) - 0.17 * second)
+		rot = rot * Basis(Vector3.BACK, cant)
 		# Ведём по дуге лицо, а не ступни. В начале тело скрыто за стеклом.
-		var target := eye + ahead * 0.235 + cam.global_basis.y * 0.026
+		var depth := 0.335 - 0.068 * pull - 0.088 * second - 0.028 * jerk
+		var target := eye + ahead * depth + up * 0.026
+		target += right * grab * (0.008 * sin(15.0 * sec) - 0.012)
+		if grab > 0.0:
+			g.mouth = 1.0 - 0.38 * (smoothstep(1.01, 1.17, sec) - second)
+			g.set_shiver(0.42 + 0.36 * second)
+			if g.v3:
+				g.face.claw = 0.32 + 0.19 * second
 		var face := origin.lerp(target, k) + Vector3.UP * (0.095 * sin(t * PI))
 		if from_glass:
 			# На первом кадре скелет ещё меняет позу. Начинаем за стеклом.
@@ -1442,24 +1472,37 @@ func _tv_lunge() -> void:
 		if g.hair_sim:
 			g.hair_sim.influence = 0.38 * smoothstep(0.20, 0.65, t)
 		g.global_transform = Transform3D(rot.scaled(Vector3.ONE * size), face - rot * Vector3(0, 1.44, 0.13) * size)
-		pass_lamp.global_position = face + rot.z * 0.41 + rot.y * 0.17 - rot.x * 0.12
-		pass_lamp.light_energy = 0.22 + 0.38 * k
+		var key := face + rot.z * 0.41 + rot.y * 0.17 - rot.x * 0.12
+		pass_lamp.global_position = key.lerp(eye - up * 0.049 - right * 0.028 + ahead * 0.025, grab)
+		pass_lamp.light_energy = lerpf(0.22 + 0.38 * k, 0.94 + 0.09 * sin(19.0 * sec), grab)
 		tv_light.light_energy = lerpf(1.12, 0.24, smoothstep(0.0, 0.45, t))
 		for i in hands.size():
 			var outward := rot.x * (-1.0 if i == 0 else 1.0)
 			var reach := smoothstep(0.25 + i * 0.08, 0.88, t)
 			var spread := 0.19 + 0.075 * sin(reach * PI)
 			var height := lerpf(-0.11, 0.06 - i * 0.15, reach)
-			hands[i].target = face + (outward * spread + rot.z * 0.24 + rot.y * height) * size
+			var wrist := face + (outward * spread + rot.z * 0.21 + rot.y * height) * size
+			# Кисти следуют за висками игрока, даже когда Аня дёргает головой.
+			var side := cam.global_basis.x * (-1.0 if i == 0 else 1.0)
+			var temple := eye + side * (0.127 + i * 0.005) + ahead * (0.158 - 0.008 * pull)
+			temple -= cam.global_basis.y * (0.029 + 0.012 * i - 0.008 * second)
+			hands[i].target = wrist.lerp(temple, grab)
+			hands[i].fingers = -ahead + cam.global_basis.y * 0.42 - side * 0.12
+			hands[i].palm = -side
+			hands[i].grip = smoothstep(0.20, 0.42, sec)
 			hands[i].pole = outward - rot.y * 0.55
 			hands[i].weight = 1.0
 	move.call(0.0)
 	var jump := create_tween()
-	jump.tween_method(move, 0.0, 1.0, 0.27)
+	jump.tween_method(move, 0.0, TV_FLIGHT, TV_FLIGHT)
+	jump.tween_callback(func():
+		g.set_speed(0.0)
+		player.shake = 0.23
+		living_audio.near("pulse", -14))
+	jump.tween_method(move, TV_FLIGHT, TV_ATTACK, TV_ATTACK - TV_FLIGHT)
 	await jump.finished
-	player.shake = 0.36
-	living_audio.near("pulse", -13)
-	await get_tree().create_timer(0.15, false).timeout
+	cam.rotation.z = roll
+	cam.near = near_plane
 	g.visible = false
 	g.set_process(false)
 	g.ap.stop()
@@ -1484,19 +1527,33 @@ func _solve_tv() -> void:
 	_tv_img(preload("res://textures/tv_corridor.png"))
 	_tv_pic(Color(0.35, 0.4, 0.46), 0.025)
 	tv_light.light_energy = 0.42
-	await get_tree().create_timer(randf_range(0.8, 1.15), false).timeout
+	await get_tree().create_timer(0.48, false).timeout
+	_tv_img(preload("res://textures/tv_anya_far.png"))
+	await get_tree().create_timer(1.18, false).timeout
+	_tv_pic(Color(0.36, 0.40, 0.44), 0.46)
+	living_audio.at("sputter", tv_screen.global_position, -17)
+	await get_tree().create_timer(0.085, false).timeout
+	_tv_img(preload("res://textures/tv_anya_near.png"))
+	_tv_pic(Color(0.30, 0.36, 0.42), 0.014)
+	await get_tree().create_timer(randf_range(0.85, 1.52), false).timeout
 
-	# Останавливаем управление только на сам бросок. Камеру не разворачиваем.
+	# Игрок может отвернуться до самого броска.
 	player.frozen = true
 	var was_visible := hud.visible
 	hud.visible = false
 	last_loud = time_now
-	living_audio.at("rupture", tv_screen.global_position, -7)
+	_tv_img(preload("res://textures/tv_corridor.png"))
+	living_audio.at("rupture", tv_screen.global_position, -13)
+	# Крик у головы не должен затихать, если игрок отошёл к порогу.
+	var scream: AudioStreamPlayer = living_audio.near("tv_scream", -10)
+	scream.bus = &"Master"
 	await _tv_lunge()
 	_tv_img(null)
 	_tv_power(false)
 	tv_scare = false
 	hud.visible = was_visible
+	fade.color.a = 1.0
+	create_tween().tween_property(fade, "color:a", 0.0, 0.42).set_delay(0.14)
 	player.frozen = false
 	living_audio.at("cabinet", $Servant.global_position + Vector3.UP, -3)
 	create_tween().tween_property(servant_door, "rotation:y", 1.7, 1.2)

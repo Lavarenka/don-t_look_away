@@ -5,6 +5,12 @@ extends SkeletonModifier3D
 var side := "R"                    ## "L" или "R" — задать до добавления в скелет
 var target := Vector3.ZERO         ## куда тянется запястье (мир)
 var weight := 0.0                  ## 0..1
+# Необязательный захват. Ось пальцев и нормаль ладони задаются в мире.
+var grip := 0.0
+var fingers := Vector3.ZERO
+var palm := Vector3.ZERO
+var _wrist_offset := Basis.IDENTITY
+var _has_palm := false
 var pole := Vector3(0, -1, 0)      ## куда смотрит локоть (мир)
 var _b := PackedInt32Array()
 
@@ -23,6 +29,28 @@ func _turn(sk: Skeleton3D, b: int, from: Vector3, to: Vector3, k: float) -> void
 	var par := sk.get_bone_parent(b)
 	var pg := sk.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis.IDENTITY
 	sk.set_bone_pose_rotation(b, (pg.inverse() * (Basis(q) * g.basis.orthonormalized())).get_rotation_quaternion())
+
+
+func _align_palm(sk: Skeleton3D) -> void:
+	var wrist := _b[2]
+	if not _has_palm:
+		var index := sk.find_bone("finger2_1_" + side)
+		var little := sk.find_bone("finger5_1_" + side)
+		if index < 0 or little < 0:
+			return
+		var rest := sk.get_bone_global_rest(wrist)
+		var a := sk.get_bone_global_rest(index).origin - rest.origin
+		var b := sk.get_bone_global_rest(little).origin - rest.origin
+		var normal := a.cross(b).normalized()
+		if normal.y > 0.0:
+			normal = -normal
+		_wrist_offset = Basis.looking_at(a + b, normal).inverse() * rest.basis.orthonormalized()
+		_has_palm = true
+	var parent := sk.get_bone_global_pose(sk.get_bone_parent(wrist))
+	var joint := (sk.global_basis * parent.basis).orthonormalized()
+	var aim := joint.inverse() * Basis.looking_at(fingers, palm) * _wrist_offset
+	var now := sk.get_bone_pose_rotation(wrist)
+	sk.set_bone_pose_rotation(wrist, now.slerp(aim.get_rotation_quaternion(), grip * weight))
 
 
 func _process_modification() -> void:
@@ -49,3 +77,5 @@ func _process_modification() -> void:
 	b0 = sk.get_bone_global_pose(_b[1]).origin
 	c0 = sk.get_bone_global_pose(_b[2]).origin
 	_turn(sk, _b[1], c0 - b0, c1 - b0, weight)
+	if grip > 0.0:
+		_align_palm(sk)
