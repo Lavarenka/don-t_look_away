@@ -116,12 +116,20 @@ func _process_modification() -> void:
 	var rot := rg.basis.orthonormalized() * sk.get_bone_global_rest(_root).basis.orthonormalized().inverse()
 	var axis := rg.origin
 	var caps := []
+	# У пояса ткань уже отстоит от костей юбки. Полная толщина капсул
+	# отталкивала её слишком далеко в стороны. При широком шаге и наклоне
+	# плавно возвращаем запас для движения коленей.
+	var taper := 0.0
+	if clear_hands:
+		var torso := sk.get_bone_global_pose(_neck).origin - sk.get_bone_global_pose(_waist).origin
+		taper = 0.036 * smoothstep(0.86, 0.98, torso.normalized().dot(up))
 	for lg in _legs:
 		var a := sk.get_bone_global_pose(lg[0]).origin
 		var b := sk.get_bone_global_pose(lg[1]).origin
 		if lg[3]:
 			a = a.lerp(b, 0.3)          # бедро — от трети: у тазобедренного сустава нога внутри таза, юбку там держит таз
-		caps.append([a, b, lg[2]])
+			taper *= smoothstep(0.82, 0.94, (b - a).normalized().dot(down))
+		caps.append([a, b, lg[2], lg[3]])
 	var k_lag := 1.0 - exp(-lag * _dt)
 	if _prev.size() != _chains.size():
 		_prev.resize(_chains.size())
@@ -133,6 +141,7 @@ func _process_modification() -> void:
 		var o: Vector3 = rot * (_out[ci] as Vector3)
 		o -= up * o.dot(up)
 		o = o.normalized() if o.length() > 0.01 else Vector3.FORWARD
+		var inset := taper * smoothstep(0.35, 0.87, absf((_out[ci] as Vector3).x))
 		var pts := [p]
 		for j in bl.size():
 			var L: float = _len[ci][j]
@@ -157,7 +166,12 @@ func _process_modification() -> void:
 				var push := 0.0
 				for c in near:
 					for t in [0.25, 0.5, 0.75, 1.0]:
-						var need := float(c[2]) - _seg_dist(p.lerp(q, t), c[0], c[1])
+						var point := p.lerp(q, t)
+						var radius := float(c[2])
+						if c[3] and inset > 0.0:
+							var drop := (point - axis).dot(down)
+							radius -= inset * (1.0 - smoothstep(0.09, 0.40, drop))
+						var need := radius - _seg_dist(point, c[0], c[1])
 						if need > 0.0:
 							push = maxf(push, need / t)
 				if push <= 0.0:
@@ -187,14 +201,14 @@ func _process_modification() -> void:
 			var g := sk.get_bone_global_pose(b)
 			_turn(sk, b, g.basis * (_tail[ci][j] as Vector3), (pts[j + 1] as Vector3) - g.origin)
 	if clear_hands:
-		_separate_hands(sk, inv, axis, up, rot)
+		_separate_hands(sk, inv, axis, up, rot, taper)
 		_update_cloth_bounds(sk)
 	_snap = false
 
 
 ## Проверяем запястье, ладонь и пальцы по уже рассчитанным складкам.
 ## Отклоняем плечо вместе с рукавом, сохраняя позу кисти и длину руки.
-func _separate_hands(sk: Skeleton3D, inv: Transform3D, axis: Vector3, up: Vector3, rot: Basis) -> void:
+func _separate_hands(sk: Skeleton3D, inv: Transform3D, axis: Vector3, up: Vector3, rot: Basis, taper: float) -> void:
 	var right := rot.x.slide(up).normalized()
 	var forward := right.cross(up)
 	for side in 2:
@@ -208,7 +222,8 @@ func _separate_hands(sk: Skeleton3D, inv: Transform3D, axis: Vector3, up: Vector
 		if hanging > 0.0:
 			for i in range(1, ids.size()):
 				var point := sk.get_bone_global_pose(ids[i]).origin
-				var r := 0.037 if i <= 2 else 0.019
+				# На плавном скате юбка расширяется и ниже последней фаланги.
+				var r := 0.037 if i <= 2 else 0.019 + 0.5 * taper
 				var away := (point - axis).dot(out)
 				var drop := (shoulder - point).dot(up)
 				if away < 0.055 or drop < 0.24:
