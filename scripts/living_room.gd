@@ -152,6 +152,8 @@ func _light(delta: float, weight: float) -> void:
 	var active: bool = not level.player.frozen and beam.visible and level.quiet_for(3.0) \
 		and not level.inv.is_open and not level.note_panel.visible and not level.tv_scare \
 		and level.haunts.phone_state != "ringing" and not level.hallp.holding
+	# Смягчаем блик, когда за стеклом проступает лицо.
+	beam.light_specular = lerpf(original_beam.light_specular,0.69,weight) * (1.0-level.tension.glass_fade())
 	var gain := _blink(delta, active and weight > 0.9 and level.lamp_done and level.haunts.armed.is_empty())
 	near_gain = lerpf(near_gain, near_target if active else 1.0, 1.0 - exp(-delta * 12.0))
 	beam.light_energy *= lerpf(1.0, (0.54 if cinematic else 0.60) * near_gain * gain, weight)
@@ -195,6 +197,7 @@ func _process(delta: float) -> void:
 		level.tv_light.position = tv_rest
 		beam.light_projector = original_projector
 		beam.rotation = original_rotation
+		beam.light_specular = original_beam.light_specular
 		near_gain = 1.0
 		blink_time = -1.0
 		for moon in moons:
@@ -214,7 +217,6 @@ func _process(delta: float) -> void:
 		env.volumetric_fog_density = lerpf(original_fog.y, 0.019 if cinematic else 0.026, weight)
 	beam.spot_angle = lerpf(original_beam.spot_angle, 24.0, weight)
 	beam.light_size = lerpf(original_beam.light_size, 0.047 if cinematic else 0.065, weight)
-	beam.light_specular = lerpf(original_beam.light_specular, 0.69, weight)
 	beam.spot_angle_attenuation = lerpf(original_beam.spot_angle_attenuation, 1.35, weight)
 	beam.spot_attenuation = lerpf(original_beam.spot_attenuation, 1.23, weight)
 	beam.shadow_bias = lerpf(original_beam.shadow_bias, 0.055, weight)

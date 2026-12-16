@@ -6,6 +6,16 @@
 !/CREDITS.txt
 !/README.md
 !/ROOM_TV.md
+!/scripts/living_tension.gd
+!/scripts/living_tension.gd.uid
+!/shaders/living_portrait.gdshader
+!/shaders/living_portrait.gdshader.uid
+!/shaders/living_pane.gdshader
+!/shaders/living_pane.gdshader.uid
+!/textures/portrait_turn.png
+!/textures/portrait_turn.png.import
+!/textures/specter.png
+!/textures/specter.png.import
 !/scripts/living_audio.gd
 !/scripts/living_audio.gd.uid
 !/scripts/living_props.gd

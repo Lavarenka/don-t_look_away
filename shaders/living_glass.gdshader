@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode depth_draw_never;
+uniform sampler2D specter : source_color, filter_linear_mipmap, repeat_disable;
+uniform float presence = 0.0;
+uniform vec3 behind;
 uniform float crt_gain = 0.0;
 
 void fragment() {
@@ -17,4 +20,15 @@ void fragment() {
 	SPECULAR = 0.46;
 	EMISSION = vec3(0.36, 0.53, 0.75) * (0.08 * haze + 0.28 * tube) * crt_gain;
 	ALPHA = 0.14 + 0.28 * edge + 0.09 * haze * min(crt_gain, 1.0);
+	if (presence > 0.0 && ray.x < -0.05) {
+		// Отражение остаётся в одной точке за спиной при движении камеры.
+		vec3 hit = p + ray * ((behind.x - p.x) / ray.x) - behind;
+		vec2 uv = vec2(0.5 - hit.z / 0.9, (1.75 - hit.y) / 1.8);
+		vec4 girl = texture(specter, uv);
+		float mask = presence * girl.a * smoothstep(0.0,0.045,min(uv.y,1.0-uv.y));
+		ALBEDO *= 1.0 - mask;
+		SPECULAR *= 1.0 - 0.9*mask;
+		EMISSION = mix(EMISSION, vec3(0.66,0.84,1.0)*dot(girl.rgb,vec3(0.3,0.6,0.1)),mask);
+		ALPHA = mix(ALPHA,0.94,mask);
+	}
 }

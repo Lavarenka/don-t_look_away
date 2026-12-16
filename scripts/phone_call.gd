@@ -720,27 +720,32 @@ func run() -> void:
 	_dim_on = false
 	create_tween().tween_property(p, "flash_energy", _flash_e0, 1.2)
 	# тишина… и за спиной
-	await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(1.3, false).timeout
 	var fw: Vector3 = -cam.global_basis.z
 	fw.y = 0.0
 	fw = fw.normalized()
 	var behind: Vector3 = cam.global_position - fw * 0.7 + Vector3(0, -0.15, 0)
 	L.living_audio.breath_behind(behind)
 	_sub("PHONE_03", BEHIND_SECONDS)
-	L._sfx("heartbeat", -8.0, 1.1)
+	L.living_audio.near("pulse", -16.0, 0.92)
+	L.tension.quiet = BEHIND_SECONDS + 5.5
 	p.frozen = false
 	L.busy = false
 	# оборачивается — никого
 	var t := 0.0
 	while t < BEHIND_SECONDS + 5.0:
 		await get_tree().process_frame
+		if get_tree().paused:
+			continue
+		if L.busy or L.inv.is_open or L.note_panel.visible or not L.haunts._in_living() or L.phase == "corridor":
+			return
 		t += get_process_delta_time()
 		var to: Vector3 = behind - cam.global_position
 		if p.forward().angle_to(to) < 0.7:
 			p.flicker = 0.35
-			L._sfx3d("whoosh", behind, -12.0, 0.8)
+			L.living_audio.at("floor3", behind - Vector3.UP*1.25, -14.0, 0.82)
 			return
-	L._sfx3d("breath_dark", cam.global_position - fw * 0.3, -6.0, 0.95)
+	L.living_audio.at("sigh", behind, -17.0, 0.95)
 
 
 func _despawn() -> void:

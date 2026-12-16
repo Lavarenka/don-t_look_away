@@ -197,32 +197,11 @@ func tv_mistake() -> void:
 	# не чаще раза в 15 секунд, иначе листание каналов превращается в сплошной шум
 	if L.channel == 1 and _tv_mist == 0:   # только что включил — это ещё не ошибка
 		return
-	var now := Time.get_ticks_msec() / 1000.0
-	if now - _tv_last < 15.0:
-		L.living_audio.at("sputter", L.tv_screen.global_position, -17)
+	if L.time_now - _tv_last < 15.0 or L.shade.visible:
 		return
-	_tv_last = now
+	_tv_last = L.time_now
 	_tv_mist += 1
-	var kind := (_tv_mist - 1) % 3
-	if kind == 0:
-		# взрыв помех: экран вспыхивает, короткий скачок шипения, фонарь мигает
-		L.living_audio.boost = 1.4
-		L.player.flicker = 0.6
-		L.living_audio.at("sputter", L.tv_screen.global_position, -9)
-		L.dwell = 0.0          # телевизор снова «шипит» помехами полторы секунды
-	elif kind == 1:
-		# в серванте кто-то стучит изнутри, лампочки фонаря захлёбываются
-		for t in [0.0, 0.3, 0.3, 0.5]:
-			await get_tree().create_timer(t).timeout
-			L._sfx3d("knock", Vector3(2.5, 1.2, -3), 2.0, 1.2)
-		L._sfx("whisper", -6.0)
-		L.player.flicker = 0.5
-	else:
-		# дыхание за спиной: призрак стоит сзади, пока не обернёшься
-		L._sfx("heartbeat", -6.0)
-		L._glance_ghost()
-		L.living_audio.close_breath()
-		L._say("LVL_28", 2.8)
+	L.tension.mistake((_tv_mist - 1) % 3)
 
 
 ## Неверная свеча: портреты темнеют и трясутся в рамах, со второго раза — висят криво.

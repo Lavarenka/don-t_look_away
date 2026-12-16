@@ -190,7 +190,9 @@ func _process(delta: float) -> void:
 			_hall_behind()
 	_update_gramophone()
 	_update_phone(delta)
-	if _in_living() and (L.busy or phone_state == "ringing" or L.msg_timer > 0.0):
+	if L.tension and L.tension.blocks_house():
+		return
+	if _in_living() and (L.busy or L.note_panel.visible or L.inv.is_open or phone_state == "ringing" or L.msg_timer > 0.0):
 		return
 
 	if done.has("chair_rock") and not done.has("doll_moved") and _in_nursery() and not L.busy:
@@ -218,7 +220,7 @@ func _process(delta: float) -> void:
 		armed = {}                     # ушёл — подождём следующего раза
 		return
 	armed_t += delta
-	if armed_t >= (0.6 if cues == 0 else RECUE) and cues < 4:
+	if armed_t >= (0.6 if cues == 0 else RECUE) and cues < (2 if _in_living() else 4):
 		cues += 1
 		armed_t = 0.01
 		armed.cue.call()
@@ -281,6 +283,8 @@ func _hall_behind() -> void:
 # ---------------- приманки и события ----------------
 func _cue_knock() -> void:
 	for k in 3:
+		if L.tension.blocks_house():
+			return
 		_once3d("knock", Vector3(0, 1.3, 6.0), 2.0, 0.9)
 		await _wait(0.45)
 
@@ -323,6 +327,8 @@ func _gramophone_start() -> void:
 	create_tween().tween_property(g, "rotation:y", atan2(d.x, d.z), 1.4).set_trans(Tween.TRANS_SINE)
 	L.living_audio.at("spindle", g.global_position, -12)
 	await _wait(1.0)
+	if L.busy or L.tension.blocks_house():
+		return
 	gram = L.living_audio.at("record", g.global_position + Vector3(0, 0.4, 0), -11)
 
 
@@ -330,9 +336,9 @@ func _update_gramophone() -> void:
 	# подошёл близко — пластинка «плывёт» и обрывается
 	if not is_instance_valid(gram) or not gram.playing or done.has("gram_stop"):
 		return
-	var duck: bool = L.tv_show >= 0 or L.busy or L.tv_scare or phone_state == "ringing"
+	var duck: bool = L.tension.blocks_house() or L.tv_show >= 0 or L.busy or L.tv_scare or phone_state == "ringing"
 	gram.volume_db = lerpf(gram.volume_db, -26.0 if duck else -11.0, 1.0 - exp(-5.0*get_process_delta_time()))
-	if _dist(gram.global_position) < 1.3:
+	if not duck and _dist(gram.global_position) < 1.3:
 		done["gram_stop"] = true
 		var g := gram
 		var gp := g.global_position

@@ -10,6 +10,7 @@ uniform bool lamp = false;
 uniform bool bakelite = false;
 uniform bool leather = false;
 uniform bool seat = false;
+uniform float pressure = 0.0;
 uniform bool rug = false;
 uniform vec3 cup_pos = vec3(-0.9,0.93,-4.3);
 uniform bool table = false;
@@ -28,8 +29,9 @@ void vertex() {
 	if (seat) {
 		// Небольшое углубление в набивке, без сдвига швов на боковинах.
 		float sag = exp(-dot(VERTEX.xz, VERTEX.xz) * 37.0) * smoothstep(-0.01, 0.07, VERTEX.y);
-		VERTEX.y -= 0.029 * sag;
-		NORMAL = normalize(NORMAL - vec3(VERTEX.x,0.0,VERTEX.z)*2.15*sag);
+		float depth = 0.029 + 0.085 * pressure;
+		VERTEX.y -= depth * sag;
+		NORMAL = normalize(NORMAL - vec3(VERTEX.x,0.0,VERTEX.z)*(74.0*depth)*sag);
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 }

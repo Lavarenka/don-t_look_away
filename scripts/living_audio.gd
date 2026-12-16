@@ -320,7 +320,7 @@ func _house(delta: float) -> void:
 		return
 	next_house -= delta
 	next_close -= delta
-	var pause_in_cues: bool = level.haunts.armed.is_empty() or level.haunts.cues >= 4
+	var pause_in_cues: bool = level.haunts.armed.is_empty() or level.haunts.cues >= 2
 	if next_close < 0.0 and level.phase in ["intro","hall"] and pause_in_cues:
 		next_close = rng.randf_range(40, 66)
 		next_house = 9.0

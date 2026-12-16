@@ -100,6 +100,7 @@ var end_text: Label
 var drone: AudioStreamPlayer
 var amb_layers := {}
 var living_audio: Node
+var tension: Node
 var sfx_cache := {}
 var last_loud := -100.0      ## когда звучал последний громкий звук (крик, скример, удар)
 const RUNNER_ON := false     ## бегущий призрак в коридоре (пока выключен)
@@ -359,6 +360,9 @@ func _ready() -> void:
 		room.name = "LivingRoom"
 		add_child(room)
 		room.setup(self)
+	tension = preload("res://scripts/living_tension.gd").new()
+	add_child(tension)
+	tension.setup(self)
 	player.mouse_sens *= SETTINGS.get_sens()
 	SETTINGS.apply_general()
 	_lt("бегущая девочка, настройки")
@@ -670,7 +674,8 @@ func _loop_stream(n: String) -> AudioStream:
 
 ## Вокруг тихо уже sec секунд: нет громких звуков, катсцен и скримеров.
 func quiet_for(sec: float) -> bool:
-	return time_now - last_loud > sec and not busy and scare_t < 0.0 and not shade.visible
+	return time_now - last_loud > sec and not busy and scare_t < 0.0 and not shade.visible \
+		and (not tension or not tension.blocks_house())
 
 
 ## Звук по имени; если есть варианты (giggle_2.wav, giggle_3.wav…) — каждый раз случайный.
@@ -925,7 +930,7 @@ func _glance_ghost() -> void:
 		var jamb := Vector3(side * 0.57, 0.0, 0.34)
 		if player.forward().angle_to(jamb + Vector3.UP * 1.4 - player.cam.global_position) > 1.48:
 			_shade_show(jamb, "jamb")
-			_sfx3d("whisper", jamb + Vector3.UP * 1.4, -4.0, 0.86)
+			living_audio.at("breath1", jamb + Vector3.UP * 1.4, -7.0, 0.86)
 			return
 	var fwd: Vector3 = player.forward()
 	fwd.y = 0.0
@@ -942,7 +947,7 @@ func _glance_ghost() -> void:
 		return
 	var pos := player.global_position + best * best_room
 	_shade_show(Vector3(pos.x, player.global_position.y, pos.z), "glance")
-	_sfx3d("whisper", pos + Vector3(0, 1.4, 0), 2.0, 1.15)
+	living_audio.at("breath0", pos + Vector3(0, 1.4, 0), -8.0, 0.92)
 	player.flicker = 0.2
 
 
@@ -978,55 +983,6 @@ func _prep_pass_ghost() -> void:
 	pass_g.scale = Vector3.ONE
 	pass_g.set_process(false)
 	pass_g.ap.stop()
-
-
-## Аня проносится через проём зала: не идёт, а летит над полом — очень быстро, наклонившись вперёд,
-## полупрозрачная, со свистом. Откатить: DOORWAY_FLY = false — прежний проход шагом.
-const DOORWAY_FLY := true
-func _doorway_pass() -> void:
-	var g := pass_g
-	if not DOORWAY_FLY:
-		_doorway_walk()
-		return
-	var a := PASS_A + Vector3(0, 0.35, 0)
-	var b := PASS_B + Vector3(0, 0.3, 0)
-	g.global_position = a
-	g.rotation = Vector3(0.32, atan2(b.x - a.x, b.z - a.z), 0)      # наклон вперёд — летит
-	g.float_h = 0.0
-	g.set_ghostly(0.5)
-	g.play_from("idle", 1.0, 0.0)
-	g.visible = true
-	g.set_process(true)
-	pass_lamp.light_energy = 0.5
-	var dur := 0.45
-	var tw := create_tween()
-	tw.tween_property(g, "global_position", b, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_method(func(v: float): g.set_ghostly(v), 0.5, 0.95, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(pass_lamp, "light_energy", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func(): g.visible = false; g.ap.stop(); g.set_process(false); g.rotation = Vector3.ZERO)
-	_sfx3d("whoosh", a.lerp(b, 0.5) + Vector3(0, 1.0, 0), -2.0, 1.25)
-	_sfx3d("whisper", b + Vector3(0, 1.2, 0), -12.0, 1.1)
-	player.flicker = 0.2
-
-
-func _doorway_walk() -> void:
-	var g := pass_g
-	g.global_position = PASS_A
-	g.rotation.y = atan2(PASS_B.x - PASS_A.x, PASS_B.z - PASS_A.z)
-	g.set_ghostly(0.55)
-	g.play("walk", 1.9, 0.0)
-	g.visible = true
-	g.set_process(true)
-	pass_lamp.light_energy = 0.35
-	var dur := 1.7
-	var tw := create_tween()
-	tw.tween_property(g, "global_position", PASS_B, dur)
-	tw.parallel().tween_method(func(v: float): g.set_ghostly(v), 0.55, 0.95, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(pass_lamp, "light_energy", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func(): g.visible = false; g.ap.stop(); g.set_process(false))
-	_sfx3d("whisper", Vector3(0.2, 1.4, -1.5), -10.0, 0.9)
-	for k in 4:
-		get_tree().create_timer(0.2 + k * 0.38).timeout.connect(func(): _sfx3d("step%d" % (randi() % 4), PASS_A.lerp(PASS_B, (0.2 + k * 0.38) / dur), -14.0, 0.9))
 
 
 func _shade_show(pos: Vector3, mode: String) -> void:
@@ -1087,7 +1043,7 @@ func _step_behind() -> void:
 	if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 		return
 	_shade_show(pos, "behind")
-	_sfx3d("step2", pos, -4.0, 0.81)
+	living_audio.at("floor2", pos, -8.0, 0.81)
 
 
 func _update_watcher(delta: float, dist: float) -> void:
@@ -1101,7 +1057,7 @@ func _update_watcher(delta: float, dist: float) -> void:
 	if looked:
 		shade_seen_t += delta
 	if dist < 0.95 or _beam_t >= 0.85 or shade_seen_t > (0.98 if shade_mode == "behind" else 2.2):
-		_sfx3d("whisper", head, -6.0, 0.8)
+		living_audio.at("sigh", head, -12.0, 0.82)
 		_shade_hide(shade_mode == "behind")
 	elif shade_t > 10.0:
 		_shade_hide(false, false)
@@ -1200,19 +1156,6 @@ func _room_toward(dir: Vector3, d: float) -> float:
 
 
 func _check_events() -> void:
-	# Аня появляется за креслом, пока на него не смотрят.
-	if events.has("peek_wait") and not events.has("peek") and not shade.visible and phase == "hall":
-		var chair := Vector3(-0.3, 1.2, -3.0)
-		if player.forward().angle_to(chair - player.cam.global_position) > 1.2:
-			events["peek"] = true
-			_shade_show(Vector3(-0.35, 0, -3.75), "peek")
-			_sfx3d("creak", chair, -4.0, 0.7)
-	# 1. силуэт в проёме зала, когда игрок впервые смотрит туда после отключения света
-	if lamp_done and not events.has("doorway") and player.global_position.z < 4.5:
-		var p := Vector3(0.2, 0, -1.2)
-		if player.forward().angle_to(p + Vector3(0, 1.4, 0) - player.cam.global_position) < 0.35:
-			events["doorway"] = true
-			_doorway_pass()
 	# 3. зомби: игрок светит в конец коридора — он с рёвом несётся из темноты
 	if RUNNER_ON and phase == "corridor" and events.has("corridor_step") and not shade.visible and not events.has("zombie") \
 			and player.global_position.z > -11.0 and player.forward().z < -0.85 and player.is_light_lit():
@@ -1276,6 +1219,8 @@ func _tv_set_show(i: int) -> void:
 
 
 func _tv_next() -> void:
+	if tension.pending or tension.active != "":
+		tension.cancel()
 	if not tv_on:
 		_tv_power(true)
 	else:
@@ -1287,6 +1232,8 @@ func _tv_next() -> void:
 
 
 func _tv_power(on: bool) -> void:
+	if not on and phase == "hall":
+		tension.cancel()
 	living_audio.switch(on)
 	tv_on = on
 	tv_label.visible = on
@@ -1345,26 +1292,22 @@ func _update_tv(delta: float) -> void:
 		code_progress = tv_found.size()
 		living_audio.at("latch", $Servant.global_position + Vector3.UP, -7, 0.94 + 0.05*code_progress)
 		hallp.tv_found(code_progress)
-		if code_progress == 1 and not events.has("behind"):
-			# дыхание за спиной: призрак стоит прямо за игроком
-			events["behind"] = true
-			await get_tree().create_timer(2.5).timeout
-			_glance_ghost()
-		elif code_progress == 2 and not events.has("chair"):
-			events["chair"] = true
-			events["peek_wait"] = true
-		elif code_progress >= CHANNEL_CODE.size():
+		if code_progress >= CHANNEL_CODE.size():
 			_solve_tv()
+		else:
+			tension.on_channel(code_progress)
 	elif channel in CHANNEL_CODE and code_progress > 0 and not tv_found.has(channel):
 		# его канал, но не по порядку — кресло со скрипом отворачивается обратно
 		tv_found.clear()
 		code_progress = 0
 		hallp.tv_reset()
+		tension.on_channel(0)
 	elif not channel in CHANNEL_CODE:
 		if code_progress > 0:
 			tv_found.clear()
 			code_progress = 0
 			hallp.tv_reset()
+			tension.on_channel(0)
 		hallp.tv_mistake()
 
 
@@ -1516,7 +1459,7 @@ func _tv_lunge() -> void:
 func _solve_tv() -> void:
 	busy = true
 	tv_scare = true
-	events.erase("peek_wait")
+	tension.cancel()
 	events["doorway"] = true
 	if shade.visible:
 		_shade_hide(false, false)
@@ -1807,6 +1750,7 @@ func _process(delta: float) -> void:
 		else:
 			_sfx3d("giggle", p, -12.0, randf_range(0.95, 1.1))
 
+	tension.tick(delta)
 	_check_events()
 	_check_turn_scare()
 	_update_tv(delta)
