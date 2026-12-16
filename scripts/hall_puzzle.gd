@@ -221,7 +221,8 @@ func tv_mistake() -> void:
 		# дыхание за спиной: призрак стоит сзади, пока не обернёшься
 		L._sfx("heartbeat", -6.0)
 		L._glance_ghost()
-		L.living_audio.near(L.living_audio.local("hush"), -9)
+		L.living_audio.close_breath()
+		L._say("LVL_28", 2.8)
 
 
 ## Неверная свеча: портреты темнеют и трясутся в рамах, со второго раза — висят криво.

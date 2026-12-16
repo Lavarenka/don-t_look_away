@@ -1,8 +1,6 @@
 extends Node
 ## Звуки зала живут на отдельной шине. Остальной дом затихает только на порогах.
 const BANK := {
-	"ru_hero32": preload("res://audio/living/ru_hero32.wav"),
-	"en_hero32": preload("res://audio/living/en_hero32.wav"),
 	"air": preload("res://audio/living/air.wav"),
 	"board0": preload("res://audio/living/board0.wav"),
 	"board1": preload("res://audio/living/board1.wav"),
@@ -25,13 +23,6 @@ const BANK := {
 	"drawer": preload("res://audio/living/drawer.wav"),
 	"ear0": preload("res://audio/living/ear0.wav"),
 	"ear1": preload("res://audio/living/ear1.wav"),
-	"en_behind": preload("res://audio/living/en_behind.wav"),
-	"en_hero16": preload("res://audio/living/en_hero16.wav"),
-	"en_hero17": preload("res://audio/living/en_hero17.wav"),
-	"en_hero19": preload("res://audio/living/en_hero19.wav"),
-	"en_hush": preload("res://audio/living/en_hush.wav"),
-	"en_line": preload("res://audio/living/en_line.wav"),
-	"en_world": preload("res://audio/living/en_world.wav"),
 	"floor0": preload("res://audio/living/floor0.wav"),
 	"floor1": preload("res://audio/living/floor1.wav"),
 	"floor2": preload("res://audio/living/floor2.wav"),
@@ -53,13 +44,6 @@ const BANK := {
 	"record": preload("res://audio/living/record.wav"),
 	"return": preload("res://audio/living/return.wav"),
 	"ring": preload("res://audio/living/ring.wav"),
-	"ru_behind": preload("res://audio/living/ru_behind.wav"),
-	"ru_hero16": preload("res://audio/living/ru_hero16.wav"),
-	"ru_hero17": preload("res://audio/living/ru_hero17.wav"),
-	"ru_hero19": preload("res://audio/living/ru_hero19.wav"),
-	"ru_hush": preload("res://audio/living/ru_hush.wav"),
-	"ru_line": preload("res://audio/living/ru_line.wav"),
-	"ru_world": preload("res://audio/living/ru_world.wav"),
 	"rupture": preload("res://audio/living/rupture.wav"),
 	"settle": preload("res://audio/living/settle.wav"),
 	"shade": preload("res://audio/living/shade.wav"),
@@ -103,13 +87,10 @@ var next_house := 7.5
 var next_close := 25.0
 var next_board := 0.0
 var last_breath := -20.0
-var spoken: AudioStreamPlayer
-var last_line := ""
-var line_time := -20.0
 var focus := 0.0
 var phone_active := false
-var close_voice: AudioStreamPlayer
-var world_voice: AudioStreamPlayer3D
+var ear_breath: AudioStreamPlayer
+var world_breath: AudioStreamPlayer3D
 var original_pose := Transform3D.IDENTITY
 var crossfade := 0.0
 var reverb: AudioEffectReverb
@@ -195,10 +176,6 @@ func variant(key: String, count: int) -> String:
 		i += 1
 	last[key] = i
 	return key + str(i)
-
-
-func local(key: String) -> String:
-	return ("ru_" if TranslationServer.get_locale().begins_with("ru") else "en_") + key
 
 
 func emitter(key: String, pos: Vector3, db: float, radius := 2.0, looping := false) -> AudioStreamPlayer3D:
@@ -293,53 +270,36 @@ func step() -> void:
 		at(variant("board",3), player.global_position, -18, rng.randf_range(0.88,1.08))
 
 
-func speak(key: String) -> float:
-	if key not in ["LVL_16", "LVL_17", "LVL_19", "LVL_32"] or phone_active:
-		return 0.0
-	if key == last_line and level.time_now - line_time < 7.0:
-		return 0.0
-	last_line = key
-	line_time = level.time_now
-	if is_instance_valid(spoken):
-		spoken.queue_free()
-	spoken = near(local("hero" + key.right(2)), -8)
-	return spoken.stream.get_length()
-
-
 func paper() -> void:
 	near(variant("paper", 3), -18, rng.randf_range(0.94, 1.06))
 
 
 func handset(on: bool) -> void:
 	phone_active = on
-	if is_instance_valid(spoken):
-		spoken.queue_free()
 	at("pickup" if on else "hang", level.get_node("Phone").global_position, -9)
 
 
-func behind(pos: Vector3) -> float:
-	# Бинауральное начало у правого уха. При повороте продолжаем ту же
-	# реплику из неподвижной точки позади героя, без повторного старта.
+func breath_behind(pos: Vector3) -> void:
+	# Одна запись дыхания в двух версиях. При повороте звук остаётся в комнате.
 	original_pose = level.player.cam.global_transform
 	crossfade = 0.0
-	close_voice = near(local("behind"), -6)
-	world_voice = at(local("world"), pos, -80)
-	world_voice.max_db = -6
-	world_voice.unit_size = 0.7
+	ear_breath = near("ear1", -10)
+	world_breath = at("breath1", pos, -80)
+	world_breath.max_db = -10
+	world_breath.unit_size = 0.7
 	last_breath = level.time_now
-	return close_voice.stream.get_length()
 
 
-func _track_voice(delta: float) -> void:
-	if not is_instance_valid(close_voice) or not is_instance_valid(world_voice):
+func _track_breath(delta: float) -> void:
+	if not is_instance_valid(ear_breath) or not is_instance_valid(world_breath):
 		return
 	var pose: Transform3D = level.player.cam.global_transform
 	var turn := original_pose.basis.z.angle_to(pose.basis.z)
 	var movement := pose.origin.distance_to(original_pose.origin)
 	var goal := smoothstep(0.08, 0.61, maxf(turn, movement*2.0))
 	crossfade = move_toward(crossfade, maxf(crossfade,goal), delta*13.0)
-	close_voice.volume_db = -6.0 + linear_to_db(maxf(0.0001,1.0-crossfade))
-	world_voice.volume_db = -6.0 + linear_to_db(maxf(0.0001,crossfade))
+	ear_breath.volume_db = -10.0 + linear_to_db(maxf(0.0001,1.0-crossfade))
+	world_breath.volume_db = -10.0 + linear_to_db(maxf(0.0001,crossfade))
 
 
 func close_breath() -> void:
@@ -388,11 +348,9 @@ func _approach() -> void:
 		at(variant("floor",4), point, -17 + i*2, 0.81 + 0.045*i)
 		await get_tree().create_timer(0.55 - i*0.07, false).timeout
 	if _can_approach(rear,origin):
-		if rng.randf() < 0.32:
-			near(local("hush"), -10)
-			last_breath = level.time_now
-		else:
-			close_breath()
+		close_breath()
+		if rng.randf() < 0.32 and level.msg_timer <= 0.0:
+			level._say("LVL_28", 2.8)
 
 
 func _can_approach(rear: Vector3, origin: Vector3) -> bool:
@@ -405,9 +363,9 @@ func _process(delta: float) -> void:
 	_mix(_weight())
 	if attenuation <= 0.0:
 		return
-	_track_voice(delta)
-	var talking := is_instance_valid(spoken) or is_instance_valid(close_voice) or phone_active
-	var duck: bool = talking or level.busy or level.haunts.phone_state == "ringing" or level.shade.visible
+	_track_breath(delta)
+	var foreground: bool = level.msg_timer > 0.0 or is_instance_valid(ear_breath) or phone_active
+	var duck: bool = foreground or level.busy or level.haunts.phone_state == "ringing" or level.shade.visible
 	focus = move_toward(focus, 1.0 if duck else 0.0, delta*(5.5 if duck else 1.6))
 	for bed in loops:
 		bed.volume_db = float(bed.get_meta("base_db")) - 9.0 * focus

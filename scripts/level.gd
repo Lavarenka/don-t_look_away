@@ -634,13 +634,9 @@ func _say(t: String, sec := 3.5) -> void:
 	if thoughts:
 		thoughts.on_say(t)
 	msg_label.text = tr(t)
-	var line_length := 0.0
-	if living_audio and living_audio.attenuation > 0.5:
-		line_length = living_audio.speak(t)
-	else:
-		_voice(t)
+	_voice(t)
 	msg_label.modulate.a = 1.0
-	msg_timer = maxf(sec, line_length)
+	msg_timer = sec
 	# есть озвучка — субтитр держится, пока звучит голос
 	var st := SETTINGS.voice(t)
 	if st:

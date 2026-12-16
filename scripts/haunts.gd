@@ -180,7 +180,7 @@ func _process(delta: float) -> void:
 	if L.phase == "key" and last_phase != "key":
 		call_after = t + 2.3
 	if call_after >= 0.0 and t >= call_after and L.phase in ["key", "door"] and _in_living() \
-			and not done.has("phone") and _free() and not is_instance_valid(L.living_audio.spoken):
+			and not done.has("phone") and _free() and L.msg_timer <= 0.0:
 		call_after = -1.0
 		_phone_start()
 	last_phase = L.phase
@@ -190,7 +190,7 @@ func _process(delta: float) -> void:
 			_hall_behind()
 	_update_gramophone()
 	_update_phone(delta)
-	if _in_living() and (L.busy or phone_state == "ringing" or is_instance_valid(L.living_audio.spoken)):
+	if _in_living() and (L.busy or phone_state == "ringing" or L.msg_timer > 0.0):
 		return
 
 	if done.has("chair_rock") and not done.has("doll_moved") and _in_nursery() and not L.busy:
@@ -261,11 +261,11 @@ func _hall_behind() -> void:
 		a.finished.connect(a.queue_free)
 		a.play()
 		dur = vo.get_length()
-		L.msg_label.text = tr("HAUNT_10")              # реплика — субтитр без второго, «плоского» голоса
-		L.msg_label.modulate.a = 1.0
-		L.msg_timer = dur
 	else:
 		_once3d("giggle", head, -4.0, 1.05)
+	L.msg_label.text = tr("HAUNT_10")
+	L.msg_label.modulate.a = 1.0
+	L.msg_timer = dur
 	_once3d("breath_dark", head, -10.0, 1.15)
 	var waited := 0.0
 	while waited < dur + 1.5:
@@ -427,13 +427,15 @@ func interact(id: String) -> void:
 		L.busy = true
 		_once3d("click", _pos("Phone"), -4.0)
 		await _wait(0.6)
-		# в трубке: треск линии, тяжёлое дыхание, детский шёпот, смешок — и обрыв
-		var line: AudioStreamPlayer = L.living_audio.near(L.living_audio.local("line"), -6)
-		L._say("PHONE_01", line.stream.get_length())
-		await _wait(line.stream.get_length())
-		L.living_audio.near(L.living_audio.local("behind"), -6)
-		L._say("PHONE_03", 3.4)
-		await _wait(3.2)
+		const CallScene = preload("res://scripts/phone_call.gd")
+		var line: AudioStreamPlayer = L.living_audio.near("wire", -23)
+		L._say("PHONE_01", CallScene.LINE_SECONDS)
+		await _wait(CallScene.LINE_SECONDS)
+		if is_instance_valid(line):
+			line.queue_free()
+		L.living_audio.breath_behind(L.player.cam.global_position - L.player.forward() * 0.7)
+		L._say("PHONE_03", CallScene.BEHIND_SECONDS)
+		await _wait(CallScene.BEHIND_SECONDS)
 		L.player.shake = 0.3
 		await _wait(1.5)
 		L.busy = false

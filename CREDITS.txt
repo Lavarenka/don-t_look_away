@@ -99,11 +99,11 @@
   HRTF Measurements of a KEMAR Dummy-Head Microphone. Copyright 1994 MIT Media Laboratory.
   https://sound.media.mit.edu/resources/KEMAR.html
   Использованы импульсные отклики compact, обработка выполнена при подготовке WAV.
-- Реплики зала синтезированы локально в Piper, затем переработаны для персонажей и телефона.
-  В игре используются только аудиофайлы. Модели и синтезатор не поставляются с игрой.
+- Тестовые реплики зала синтезированы локально в Piper, затем переработаны для персонажей и телефона.
+  Модели и синтезатор не поставляются с игрой.
   ru_RU-dmitri-medium (в карточке набора данных указано CC0)
   https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/dmitri/medium/MODEL_CARD
   en_US-ljspeech-medium (в карточке набора данных указано public domain)
   https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD
-  Телефон в зале использует эти реплики вместо тестовых voice/en/PHONE_*.ogg.
+  Пробные реплики audio/living/ru_*, audio/living/en_* и voice/en отключены.
   Ограничения на другие тестовые записи voice/en выше по-прежнему актуальны.

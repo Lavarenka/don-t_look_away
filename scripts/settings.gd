@@ -176,10 +176,14 @@ static func apply_lang() -> void:
 ## Ключ — тот же, что у субтитра в lang/strings.csv.
 ## Озвучка реплики: сначала на языке игры, иначе — английская (озвучка пока только английская,
 ## русские игроки слышат её с русскими субтитрами). VOICE_FALLBACK_EN = false — без подмены.
+## До общей записи английской озвучки все реплики идут только в субтитрах.
+const VOICE_ENABLED := false
 const VOICE_FALLBACK_EN := true
 
 
 static func voice(key: String) -> AudioStream:
+	if not VOICE_ENABLED:
+		return null
 	var l := TranslationServer.get_locale().substr(0, 2)
 	var langs := [l]
 	if VOICE_FALLBACK_EN and l != "en":

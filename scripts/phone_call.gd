@@ -1,6 +1,6 @@
 extends Node
 ## Катсцена «звонок» в зале: своя левая рука тянется к телефону, берёт трубку, подносит к уху.
-## В трубке — Аня (PHONE_01, звук «из трубки»). Кладёшь трубку — тишина… и голос прямо за спиной:
+## В трубке треск линии и субтитр Ани (PHONE_01). После отбоя тишина… и дыхание за спиной.
 ## «Зачем ты положил трубку?» (PHONE_03). Управление возвращается: оборачиваешься — никого.
 ##
 ## Телефон — прежний (models/vintage/phone.fbx). Он одним мешем, но из отдельных «островков»:
@@ -573,6 +573,11 @@ func _aim(at: Vector3, sec: float) -> void:
 	await tw.finished
 
 
+# Время на чтение с учётом плавного исчезновения текста.
+const LINE_SECONDS := 4.4
+const BEHIND_SECONDS := 3.0
+
+
 func _sub(key: String, sec: float) -> void:
 	L.msg_label.text = tr(key)
 	L.msg_label.modulate.a = 1.0
@@ -666,10 +671,8 @@ func run() -> void:
 	# в трубке
 	var line: AudioStreamPlayer = L.living_audio.near("wire", -23)
 	await get_tree().create_timer(0.9, false).timeout
-	var v1: AudioStreamPlayer = L.living_audio.near(L.living_audio.local("line"), -6)
-	var d1 := v1.stream.get_length()
-	_sub("PHONE_01", d1)
-	await get_tree().create_timer(d1 + 0.8).timeout
+	_sub("PHONE_01", LINE_SECONDS)
+	await get_tree().create_timer(LINE_SECONDS + 0.8, false).timeout
 	if is_instance_valid(line):
 		line.stop()
 		line.queue_free()
@@ -722,14 +725,14 @@ func run() -> void:
 	fw.y = 0.0
 	fw = fw.normalized()
 	var behind: Vector3 = cam.global_position - fw * 0.7 + Vector3(0, -0.15, 0)
-	var d2: float = L.living_audio.behind(behind)
-	_sub("PHONE_03", d2)
+	L.living_audio.breath_behind(behind)
+	_sub("PHONE_03", BEHIND_SECONDS)
 	L._sfx("heartbeat", -8.0, 1.1)
 	p.frozen = false
 	L.busy = false
 	# оборачивается — никого
 	var t := 0.0
-	while t < d2 + 5.0:
+	while t < BEHIND_SECONDS + 5.0:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 		var to: Vector3 = behind - cam.global_position
