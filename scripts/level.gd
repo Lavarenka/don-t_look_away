@@ -1307,7 +1307,7 @@ func _tv_pic(col: Color, noise := 0.0) -> void:
 	tv_mat.set_shader_parameter("noise_amt", noise)
 
 
-## Изображение поверх передачи (лицо при скримере); null — убрать.
+## Изображение на экране телевизора; null — убрать.
 func _tv_img(tex: Texture2D) -> void:
 	tv_mat.set_shader_parameter("img", tex)
 	tv_mat.set_shader_parameter("has_img", 1.0 if tex else 0.0)
@@ -1334,7 +1334,7 @@ func _update_tv(delta: float) -> void:
 		_tv_set_show(-1)
 		_tv_pic(Color.from_hsv(channel / 9.0, 0.35, 0.55), 0.12)
 		tv_light.light_energy = 0.9
-	if dwell_done:
+	if dwell_done or busy or player.frozen or note_panel.visible or inv.is_open:
 		return
 	dwell_done = true
 	if code_progress >= CHANNEL_CODE.size():   # загадка уже решена — каналы можно листать просто так
@@ -1354,8 +1354,6 @@ func _update_tv(delta: float) -> void:
 			events["chair"] = true
 			events["peek_wait"] = true
 		elif code_progress >= CHANNEL_CODE.size():
-			living_audio.near("swell", -16)
-			await get_tree().create_timer(1.6, false).timeout
 			_solve_tv()
 	elif channel in CHANNEL_CODE and code_progress > 0 and not tv_found.has(channel):
 		# его канал, но не по порядку — кресло со скрипом отворачивается обратно
@@ -1390,24 +1388,103 @@ func _update_guest(delta: float) -> void:
 				_sfx3d("creak", chair, -6.0, 0.8)
 
 
+## Используем уже загруженную Аню из дверного проёма. К этому моменту её проход завершён.
+func _tv_lunge() -> void:
+	var g := pass_g
+	var cam: Camera3D = player.cam
+	var screen := tv_screen.global_position
+	var eye := cam.global_position
+	var ahead := -cam.global_basis.z
+	var right := cam.global_basis.x
+	var origin := screen + tv_screen.global_basis.z * 0.09
+	# Если игрок отвернулся, Аня врывается в кадр сбоку, не пролетая через камеру.
+	if (origin - eye).dot(ahead) < 0.32:
+		var side := 1.0 if right.dot(origin - eye) > 0.0 else -1.0
+		origin = eye + ahead * 0.85 + right * side * 1.05
+	var yaw := atan2(eye.x - origin.x, eye.z - origin.z)
+	var goal_yaw := atan2(-ahead.x, -ahead.z)
+	g.set_ghostly(0.0)
+	g.set_blood(0.8)
+	g.set_eyes(0.36)
+	g.play_from("reach", 1.2, 1.2)
+	# При резком торможении концы прядей не должны перелетать через камеру.
+	if g.hair_sim:
+		g.hair_sim.influence = 0.38
+	g.set_process(true)
+	g.visible = true
+	g.scream(0.45)
+	var hands: Array[SkeletonModifier3D] = []
+	if g.v3:
+		for side in ["R", "L"]:
+			var hand := preload("res://scripts/spirit3_reach.gd").new()
+			hand.side = side
+			g.sk.add_child(hand)
+			g.sk.move_child(hand, g.face.get_index())
+			hands.append(hand)
+	var move := func(t: float):
+		var k := t * (0.65 + 0.35 * t)
+		var size := lerpf(0.56, 1.0, smoothstep(0.0, 0.84, t))
+		var tilt := lerpf(0.93, 0.06 + asin(ahead.y), smoothstep(0.30, 1.0, t))
+		var rot := Basis(Vector3.UP, lerp_angle(yaw, goal_yaw, k)) * Basis(Vector3.RIGHT, tilt)
+		rot = rot * Basis(Vector3.BACK, -0.16 + 0.24 * t)
+		# Ведём по дуге лицо, а не ступни. В начале тело скрыто за стеклом.
+		var target := eye + ahead * 0.235 + cam.global_basis.y * 0.026
+		var face := origin.lerp(target, k) + Vector3.UP * (0.095 * sin(t * PI))
+		g.global_transform = Transform3D(rot.scaled(Vector3.ONE * size), face - rot * Vector3(0, 1.44, 0.13) * size)
+		pass_lamp.global_position = face + rot.z * 0.41 + rot.y * 0.17 - rot.x * 0.12
+		pass_lamp.light_energy = 0.22 + 0.38 * k
+		tv_light.light_energy = lerpf(1.12, 0.24, smoothstep(0.0, 0.45, t))
+		for i in hands.size():
+			var outward := rot.x * (-1.0 if i == 0 else 1.0)
+			var reach := smoothstep(i * 0.13, 0.85, t)
+			var spread := 0.19 + 0.075 * sin(reach * PI)
+			var height := lerpf(-0.26, 0.06 - i * 0.15, reach)
+			hands[i].target = face + (outward * spread + rot.z * 0.24 + rot.y * height) * size
+			hands[i].pole = outward - rot.y * 0.55
+			hands[i].weight = 1.0
+	move.call(0.0)
+	var jump := create_tween()
+	jump.tween_method(move, 0.0, 1.0, 0.27)
+	await jump.finished
+	player.shake = 0.36
+	living_audio.near("pulse", -13)
+	await get_tree().create_timer(0.15, false).timeout
+	g.visible = false
+	g.set_process(false)
+	g.ap.stop()
+	pass_lamp.light_energy = 0.0
+	for hand in hands:
+		hand.queue_free()
+
+
 func _solve_tv() -> void:
 	busy = true
 	tv_scare = true
+	events.erase("peek_wait")
+	events["doorway"] = true
+	if shade.visible:
+		_shade_hide(false, false)
+	# Последняя передача обрывается. На экране — пустой коридор этого дома.
+	await get_tree().create_timer(0.38, false).timeout
 	_tv_set_show(-1)
-	guest.visible = true
-	guest_hidden_t = -1.0
-	_tv_pic(Color(0.8, 0.75, 0.7), 0.15)
-	_tv_img(load("res://textures/scare_face.png"))
-	tv_light.light_energy = 3.0
+	tv_label.visible = false
+	_tv_img(preload("res://textures/tv_corridor.png"))
+	_tv_pic(Color(0.35, 0.4, 0.46), 0.025)
+	tv_light.light_energy = 0.42
+	await get_tree().create_timer(randf_range(0.8, 1.15), false).timeout
+
+	# Останавливаем управление только на сам бросок. Камеру не разворачиваем.
+	player.frozen = true
+	var was_visible := hud.visible
+	hud.visible = false
 	last_loud = time_now
-	living_audio.at("rupture", tv_screen.global_position, -6)
-	living_audio.near("pulse", -13)
-	player.shake = 0.6
-	await get_tree().create_timer(0.9).timeout
+	living_audio.at("rupture", tv_screen.global_position, -7)
+	await _tv_lunge()
 	_tv_img(null)
 	_tv_power(false)
 	tv_scare = false
-	guest.visible = false
+	hud.visible = was_visible
+	player.frozen = false
 	living_audio.at("cabinet", $Servant.global_position + Vector3.UP, -3)
 	create_tween().tween_property(servant_door, "rotation:y", 1.7, 1.2)
 	create_tween().tween_property(servant_door2, "rotation:y", -1.7, 1.2)
