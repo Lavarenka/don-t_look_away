@@ -14,6 +14,7 @@ uniform float lid = 0.0;              // для совместимости (ве
 
 void vertex() {
 	a3_h = VERTEX.y;
+	VERTEX = a3_tv_exit(VERTEX, MODEL_MATRIX);
 }
 
 void fragment() {

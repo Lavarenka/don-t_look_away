@@ -8,6 +8,7 @@ uniform vec3 enamel : source_color = vec3(0.50, 0.47, 0.37);
 
 void vertex() {
 	a3_h = VERTEX.y;
+	VERTEX = a3_tv_exit(VERTEX, MODEL_MATRIX);
 }
 
 void fragment() {

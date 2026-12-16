@@ -77,6 +77,7 @@ void vertex() {
 			VERTEX += dir * min(push,0.58) * root;
 		}
 	}
+	VERTEX = a3_tv_exit(VERTEX, MODEL_MATRIX);
 }
 
 void fragment() {

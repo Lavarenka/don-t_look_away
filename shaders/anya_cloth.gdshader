@@ -19,6 +19,7 @@ void vertex() {
 	float ph = VERTEX.x * 14.0 + VERTEX.z * 11.0;
 	VERTEX += vec3(sin(TIME * 1.3 + ph), 0.0, cos(TIME * 1.1 + ph * 0.8)) * 0.007 * COLOR.r * sway;
 	VERTEX += hem_drag * COLOR.r;
+	VERTEX = a3_tv_exit(VERTEX, MODEL_MATRIX);
 }
 
 void fragment() {

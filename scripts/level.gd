@@ -1398,18 +1398,21 @@ func _tv_lunge() -> void:
 	var right := cam.global_basis.x
 	var origin := screen + tv_screen.global_basis.z * 0.09
 	# Если игрок отвернулся, Аня врывается в кадр сбоку, не пролетая через камеру.
-	if (origin - eye).dot(ahead) < 0.32:
+	var from_glass := (origin - eye).dot(ahead) >= 0.32
+	if not from_glass:
 		var side := 1.0 if right.dot(origin - eye) > 0.0 else -1.0
 		origin = eye + ahead * 0.85 + right * side * 1.05
 	var yaw := atan2(eye.x - origin.x, eye.z - origin.z)
 	var goal_yaw := atan2(-ahead.x, -ahead.z)
 	g.set_ghostly(0.0)
+	if from_glass and g.v3:
+		# Проём чуть меньше стекла из-за скруглений кинескопа и рамки.
+		var glass := tv_screen.mesh as QuadMesh
+		g._p("tv_from_world", Projection(tv_screen.global_transform.affine_inverse()))
+		g._p("tv_half_size", glass.size * 0.42)
 	g.set_blood(0.8)
 	g.set_eyes(0.36)
 	g.play_from("reach", 1.2, 1.2)
-	# При резком торможении концы прядей не должны перелетать через камеру.
-	if g.hair_sim:
-		g.hair_sim.influence = 0.38
 	g.set_process(true)
 	g.visible = true
 	g.scream(0.45)
@@ -1425,20 +1428,28 @@ func _tv_lunge() -> void:
 		var k := t * (0.65 + 0.35 * t)
 		var size := lerpf(0.56, 1.0, smoothstep(0.0, 0.84, t))
 		var tilt := lerpf(0.93, 0.06 + asin(ahead.y), smoothstep(0.30, 1.0, t))
-		var rot := Basis(Vector3.UP, lerp_angle(yaw, goal_yaw, k)) * Basis(Vector3.RIGHT, tilt)
+		var facing := lerp_angle(yaw, goal_yaw, k)
+		if from_glass:
+			facing = lerp_angle(tv_screen.global_rotation.y, facing, smoothstep(0.06, 0.62, t))
+		var rot := Basis(Vector3.UP, facing) * Basis(Vector3.RIGHT, tilt)
 		rot = rot * Basis(Vector3.BACK, -0.16 + 0.24 * t)
 		# Ведём по дуге лицо, а не ступни. В начале тело скрыто за стеклом.
 		var target := eye + ahead * 0.235 + cam.global_basis.y * 0.026
 		var face := origin.lerp(target, k) + Vector3.UP * (0.095 * sin(t * PI))
+		if from_glass:
+			# На первом кадре скелет ещё меняет позу. Начинаем за стеклом.
+			face -= tv_screen.global_basis.z * (0.52 * (1.0 - smoothstep(0.085, 0.24, t)))
+		if g.hair_sim:
+			g.hair_sim.influence = 0.38 * smoothstep(0.20, 0.65, t)
 		g.global_transform = Transform3D(rot.scaled(Vector3.ONE * size), face - rot * Vector3(0, 1.44, 0.13) * size)
 		pass_lamp.global_position = face + rot.z * 0.41 + rot.y * 0.17 - rot.x * 0.12
 		pass_lamp.light_energy = 0.22 + 0.38 * k
 		tv_light.light_energy = lerpf(1.12, 0.24, smoothstep(0.0, 0.45, t))
 		for i in hands.size():
 			var outward := rot.x * (-1.0 if i == 0 else 1.0)
-			var reach := smoothstep(i * 0.13, 0.85, t)
+			var reach := smoothstep(0.25 + i * 0.08, 0.88, t)
 			var spread := 0.19 + 0.075 * sin(reach * PI)
-			var height := lerpf(-0.26, 0.06 - i * 0.15, reach)
+			var height := lerpf(-0.11, 0.06 - i * 0.15, reach)
 			hands[i].target = face + (outward * spread + rot.z * 0.24 + rot.y * height) * size
 			hands[i].pole = outward - rot.y * 0.55
 			hands[i].weight = 1.0
@@ -1452,6 +1463,8 @@ func _tv_lunge() -> void:
 	g.visible = false
 	g.set_process(false)
 	g.ap.stop()
+	if from_glass and g.v3:
+		g._p("tv_half_size", Vector2.ZERO)
 	pass_lamp.light_energy = 0.0
 	for hand in hands:
 		hand.queue_free()

@@ -6,6 +6,7 @@ uniform sampler2D lash_tex : hint_default_white, filter_linear_mipmap;
 
 void vertex() {
 	a3_h = VERTEX.y;
+	VERTEX = a3_tv_exit(VERTEX, MODEL_MATRIX);
 }
 
 void fragment() {

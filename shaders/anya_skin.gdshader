@@ -16,6 +16,7 @@ uniform float translucency = 0.25;   // свет чуть проходит на�
 void vertex() {
 	a3_h = VERTEX.y;
 	rest_pos = (COLOR.rgb - 0.5) * vec3(0.21,0.38,0.24);
+	VERTEX = a3_tv_exit(VERTEX, MODEL_MATRIX);
 }
 
 void fragment() {
