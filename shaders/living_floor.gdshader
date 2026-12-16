@@ -4,6 +4,7 @@ uniform sampler2D base_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D rough_tex : filter_linear_mipmap;
 uniform mat4 rug_inverse;
+uniform float crt_gain = 0.0;
 uniform bool cinema = false;
 varying vec2 floor_pos;
 
@@ -44,7 +45,12 @@ void fragment() {
 	occ += 0.70 * (1.0 - smoothstep(0.13, 0.26, distance(p,vec2(-2.45,-5.4))));
 	vec2 rug = (rug_inverse * vec4(p.x,0.0,p.y,1.0)).xz;
 	occ += 0.36 * box_shade(rug, vec2(1.246,0.80), 0.06);
-	ALBEDO = base * (1.0 - min(occ,0.82));
+	// Полоса от дверей к дивану, вытертые края лака вокруг ковра.
+	float path = smoothstep(0.19, 0.71, wear) * (1.0 - smoothstep(0.06,0.57,abs(p.x - 0.38 + 0.12*sin(p.y*2.8))));
+	float fringe = 1.0 - smoothstep(0.01,0.23,abs(max(abs(rug.x)-1.27,abs(rug.y)-0.82)));
+	base *= mix(vec3(1.0), vec3(1.29,1.26,1.24), (path + fringe*0.63) * (0.42+cut));
+	occ += 0.51 * (1.0 - smoothstep(0.21, 0.56, distance(p, vec2(-0.3,-3.0))));
+	ALBEDO = base * (1.0 - min(occ,0.86));
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = 1.17;
 	ROUGHNESS = clamp(0.19 + 0.34*r + 0.28*lacquer + 0.13*scratch, 0.27,0.9);
@@ -57,4 +63,13 @@ void fragment() {
 		ROUGHNESS = clamp(0.145 + 0.29*r + 0.20*lacquer + 0.18*scratch + 0.13*scuffs, 0.22, 0.82);
 		SPECULAR = 0.46;
 	}
+	// Размытый отсвет кинескопа вне кадра и на профилях без SSR.
+	if (crt_gain > 0.0) {
+		vec3 eye = CAMERA_POSITION_WORLD;
+		vec2 hit = mix(eye.xz, vec2(-2.322,-3.002), eye.y / max(0.1, eye.y+1.33));
+		vec2 diff = (p - hit + (n.rg - 0.5) * 0.5) / vec2(0.55,0.32);
+		float glint = exp(-dot(diff,diff)) * (1.0 - min(1.0,occ)) * (1.0-ROUGHNESS);
+		EMISSION = vec3(0.024,0.038,0.060) * glint * crt_gain * (0.45 + wear);
+	}
+	ROUGHNESS = clamp(ROUGHNESS - 0.085*path + 0.06*fringe, 0.24,0.92);
 }

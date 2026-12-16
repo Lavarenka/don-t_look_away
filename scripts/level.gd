@@ -39,13 +39,11 @@ var exit_unlocked := false
 var tv_on := false
 var channel := 1
 var dwell := 0.0
-## Передачи Гостя: видео на его трёх каналах (по порядку лет на фото 1975 → 1976 → 1977), музыка — из телевизора.
+## Передачи Гостя: видео на его трёх каналах (по порядку лет на фото 1975 → 1976 → 1977), звук — living_audio.gd.
 ## Откатить: TV_SHOWS = false — на его каналах снова просто цветные пятна, как на остальных.
 const TV_SHOWS := true
 const TV_SHOW_VIDEO := ["res://video/tvshow_a.ogv", "res://video/tvshow_b.ogv", "res://video/tvshow_c.ogv"]
-const TV_SHOW_AUDIO := ["res://audio/tvshow_a.wav", "res://audio/tvshow_b.wav", "res://audio/tvshow_c.wav"]
 var tv_videos: Array[VideoStreamPlayer] = []
-var tv_music: AudioStreamPlayer3D
 var tv_show := -1            ## какая передача сейчас на экране (-1 — никакая)
 var tv_scare := false        ## во время скримера экран не трогаем
 var dwell_done := false
@@ -101,7 +99,7 @@ var end_text: Label
 
 var drone: AudioStreamPlayer
 var amb_layers := {}
-var tv_static: AudioStreamPlayer3D
+var living_audio: Node
 var sfx_cache := {}
 var last_loud := -100.0      ## когда звучал последний громкий звук (крик, скример, удар)
 const RUNNER_ON := false     ## бегущий призрак в коридоре (пока выключен)
@@ -140,6 +138,8 @@ var voice_player: AudioStreamPlayer
 
 
 func _voice(key: String) -> void:
+	if living_audio and living_audio.attenuation >= 1.0:
+		return
 	var st := SETTINGS.voice(key)
 	if st == null:
 		return
@@ -257,6 +257,9 @@ func _ready() -> void:
 	inv.L = self
 	add_child(inv)
 	_lt("ключ, осколок, инвентарь")
+	living_audio = preload("res://scripts/living_audio.gd").new()
+	add_child(living_audio)
+	living_audio.setup(self)
 	_setup_audio()
 	_lt("звук")
 	player.step.connect(_on_step)
@@ -657,11 +660,6 @@ func _setup_audio() -> void:
 		add_child(a)
 		a.play()
 		amb_layers[l[0]] = a
-	tv_static = AudioStreamPlayer3D.new()
-	tv_static.stream = load("res://audio/tv_static.wav")
-	tv_static.volume_db = -14.0
-	$TV.add_child(tv_static)
-	tv_static.finished.connect(func(): if tv_on: tv_static.play())
 
 
 func _loop_stream(n: String) -> AudioStream:
@@ -696,6 +694,8 @@ func _sfx(n: String, db := 0.0, pitch := 1.0, force := false) -> void:
 		db -= 3.0
 	if n in LOUD and db > -12.0:
 		last_loud = time_now
+	if living_audio.attenuation >= 1.0:
+		return
 	var p := AudioStreamPlayer.new()
 	p.stream = _stream(n)
 	p.volume_db = db
@@ -713,6 +713,8 @@ func _sfx3d(n: String, pos: Vector3, db := 0.0, pitch := 1.0, force := false) ->
 		return
 	if n in LOUD and db > -12.0:
 		last_loud = time_now
+	if living_audio.attenuation >= 1.0:
+		return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = _stream(n)
 	p.volume_db = db
@@ -1231,14 +1233,9 @@ func _setup_tv_shows() -> void:
 		if ResourceLoader.exists(path):
 			v.stream = load(path)
 		v.loop = true
-		v.volume_db = -80.0                   # звук видео не нужен: музыка идёт отдельно, из телевизора
+		v.volume_db = -80.0                   # озвучку ведёт living_audio.gd
 		holder.add_child(v)
 		tv_videos.append(v)
-	tv_music = AudioStreamPlayer3D.new()
-	tv_music.volume_db = -6.0
-	tv_music.unit_size = 3.0
-	$TV.add_child(tv_music)
-	tv_music.finished.connect(func(): if tv_show >= 0: tv_music.play())
 
 
 ## Включить передачу i (0..2) или выключить (-1).
@@ -1251,16 +1248,8 @@ func _tv_set_show(i: int) -> void:
 			tv_videos[k].play()
 		else:
 			tv_videos[k].stop()
-	if i >= 0:
-		tv_static.stop()
-		tv_music.stream = load(TV_SHOW_AUDIO[i]) if ResourceLoader.exists(TV_SHOW_AUDIO[i]) else null
-		if tv_music.stream:
-			tv_music.play()
-	else:
-		tv_music.stop()
+	if i < 0:
 		_tv_img(null)
-		if tv_on and not tv_static.playing:
-			tv_static.play()
 
 
 func _tv_next() -> void:
@@ -1268,27 +1257,25 @@ func _tv_next() -> void:
 		_tv_power(true)
 	else:
 		channel = channel % 9 + 1
-	_sfx("click", -4.0)
+		living_audio.tune(channel)
 	dwell = 0.0
 	dwell_done = false
 	tv_label.text = str(channel)
 
 
 func _tv_power(on: bool) -> void:
+	living_audio.switch(on)
 	tv_on = on
 	tv_label.visible = on
 	tv_label.text = str(channel)
 	tv_light.light_energy = 0.0
 	if on:
-		tv_static.play()
 		if phase == "intro":
 			phase = "hall"
 			_set_objective("LVL_22")
 	else:
 		_tv_set_show(-1)
-		tv_static.stop()
 		_tv_pic(Color(0.02, 0.02, 0.025))
-		_sfx("click", -4.0)
 
 
 ## Картинка на экране телевизора: цвет передачи и сколько «снега».

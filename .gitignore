@@ -5,6 +5,15 @@
 !/.gitattributes
 !/CREDITS.txt
 !/README.md
+!/ROOM_TV.md
+!/scripts/living_audio.gd
+!/scripts/living_audio.gd.uid
+!/scripts/living_props.gd
+!/scripts/living_props.gd.uid
+!/shaders/living_glass.gdshader
+!/shaders/living_glass.gdshader.uid
+!/audio/living/*.wav
+!/audio/living/*.wav.import
 !/README.txt
 !/audio/attic_thud.wav
 !/audio/attic_thud.wav.import

@@ -11,6 +11,7 @@ uniform bool bakelite = false;
 uniform bool leather = false;
 uniform bool seat = false;
 uniform bool rug = false;
+uniform vec3 cup_pos = vec3(-0.9,0.93,-4.3);
 uniform bool table = false;
 uniform bool porcelain = false;
 uniform bool teacup = false;
@@ -50,10 +51,17 @@ void fragment() {
 			float hem = min(1.26 - abs(local_pos.x),0.82 - abs(local_pos.z));
 			base *= 0.78 + 0.22 * smoothstep(0.0,0.045,hem);
 			float shadow = 1.0 - smoothstep(0.24,0.57,distance(world_pos.xz,vec2(-0.3,-3.0)));
-			base *= 1.0 - 0.68 * shadow;
+			// Примятый ворс по дуге поворота кресла и у края ковра.
+			vec2 track = world_pos.xz - vec2(-0.3,-3.0);
+			float arc = abs(length(track) - 0.49 + (pile - 0.5)*0.035);
+			float pressed = (1.0 - smoothstep(0.019,0.084,arc)) * smoothstep(-0.38,0.16,track.y);
+			base *= (1.0 - 0.73 * shadow) * (1.0 - 0.28 * pressed);
+			bump.xy = mix(bump.xy,vec2(0.5),0.56 * pressed);
+			base *= 1.0 - 0.39 * (1.0 - smoothstep(0.07,0.24,abs(world_pos.x+2.44))) * (1.0 - smoothstep(0.46,0.62,abs(track.y)));
 		} else {
 			// Высветленный ворс на перегибах покрывала.
-			base *= 0.87 + 0.17 * abs(local_n.y);
+			base *= 0.83 + 0.11 * abs(local_n.y);
+			base /= 1.0 + 0.95 * max(base.r, max(base.g,base.b));
 			bump.xy += 0.024 * sin(local_pos.xy * vec2(81.0,43.0) + local_pos.z * 32.0);
 		}
 		rough = max(0.81, rough);
@@ -76,13 +84,15 @@ void fragment() {
 		// Контактные тени под вещами на столике, следы чашки на лаке.
 		vec2 pos = world_pos.xz;
 		float pot = 1.0 - smoothstep(0.055,0.123,distance(pos,vec2(-1.50,-4.35)));
-		float cup = 1.0 - smoothstep(0.027,0.072,distance(pos,vec2(-0.9,-4.3)));
+		float cup = 1.0 - smoothstep(0.027,0.072,distance(pos,cup_pos.xz)) * smoothstep(0.88,0.93,cup_pos.y);
 		vec2 offset = pos - vec2(-1.15,-4.6);
 		vec2 foot = abs(mat2(vec2(0.825,0.565),vec2(-0.565,0.825))*offset);
 		float gram = 1.0 - smoothstep(0.2,0.29,max(foot.x,foot.y));
 		float ring = 1.0 - smoothstep(0.0,0.003,abs(distance(pos,vec2(-1.06,-4.21))-0.041));
 		base *= vec3(1.12,0.88,0.69) * (1.0 - 0.64*max(gram,max(cup,pot)));
 		base += vec3(0.058,0.039,0.025)*ring;
+		float stain = abs(distance(pos,vec2(-0.9,-4.3)) - 0.036 + (rough-0.5)*0.003);
+		base *= 1.0 - 0.53*(1.0-smoothstep(0.0007,0.003,stain));
 		rough = clamp(rough * 0.76 + 0.17*ring,0.34,0.85);
 	} else if (porcelain) {
 		float edge = smoothstep(0.068,0.071,local_pos.y) * step(0.04,length(local_pos.xz));

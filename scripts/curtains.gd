@@ -54,6 +54,10 @@ static func setup(level: Node3D) -> void:
 		var t1 := tul.duplicate() as ShaderMaterial
 		t1.set_shader_parameter("cloth_len", L)
 		t1.set_shader_parameter("seed", i * 3.7 + 1.1)
+		if nm in ["CurtainW", "CurtainE"]:
+			d1.set_shader_parameter("sway", 0.56)
+			t1.set_shader_parameter("sway", 0.83)
+			t1.set_shader_parameter("moonlit", true)
 		# тюль — на всю ширину, мелкие складки; портьеры — по бокам, крупные складки
 		h.add_child(_panel(-0.8, 0.8, 0.19, L, 2.2, 22, 0.011, t1, i * 10 + 1))
 		h.add_child(_panel(-0.86, -0.3, 0.245, L, 1.25, 8, 0.034, d1, i * 10 + 2))

@@ -201,6 +201,20 @@ void fragment() {
 			+ (n_mid - 0.5) * 0.29 + (n_fine - 0.5) * 0.04 + 0.15 * run;
 		float stain = 1.0 - smoothstep(0.77, 0.83, bleed);
 		float tide = 1.0 - smoothstep(0.002, 0.028, min(abs(bleed-0.78), abs(bleed-0.65)));
+		// Сырость сползает за торшером, вымывает печать и отрывает бумагу по шву.
+		float wet = length(corner) + 0.38*(ceil_y-y) + n_mid*0.48 + n_fine*0.09 + run*0.17;
+		float washed = 1.0 - smoothstep(0.95,1.43,wet);
+		float rim = 1.0 - smoothstep(0.0,0.062,abs(wet-1.28));
+		paperc = mix(paperc, vec3(0.13,0.092,0.054)*(0.53+n_fine), washed*0.57);
+		paperc *= 1.0 - rim*0.33;
+		float tear = (1.0 - smoothstep(0.10,0.67,abs(y-1.87 + 0.21*n_mid)))
+			* (1.0 - smoothstep(0.15,0.53,abs(u+4.61))) * step(v_wp.x,-2.7);
+		float width = tear * max(0.0, 0.19*n_mid + 0.035*n_fine - 0.041);
+		float flap = smoothstep(0.001,0.006,width-lu);
+		float curl = tear * (1.0-smoothstep(0.0,0.019,abs(width-lu)));
+		paperc = mix(paperc,vec3(0.29,0.20,0.12)*(0.42+n_fine),flap);
+		paperc *= 1.0 + curl * (0.59 - 1.32*flap);
+		pn.x += curl * 0.76;
 		float buckle = warp * ripple;
 		// Поднятый край полотна справа от занавески, под ним старая охристая подложка.
 		float patch = (1.0 - smoothstep(0.02,0.16,abs(u + 1.96)))

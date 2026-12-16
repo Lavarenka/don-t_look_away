@@ -14,7 +14,12 @@ static func reflector() -> Texture2D:
 			var ring := 1.0 - smoothstep(0.0, 0.065, absf(r - 0.69))
 			var v := (0.81 + 0.19 * core + 0.09 * ring) * (1.0 - smoothstep(0.78, 1.0, r))
 			v *= 1.0 - 0.025 * (sin(9.0 * a) + 1.0) * smoothstep(0.17, 0.82, r)
-			im.set_pixel(x, y, Color(v, v, v * (0.98 + 0.02 * core)))
+			# Рассеянные пятна на стекле и слабая дуга отражателя.
+			var smear := (p - Vector2(-0.28, 0.34)) * Vector2(2.1, 0.83)
+			var dull := 1.0 - smoothstep(0.0, 0.24, smear.length())
+			var arc := exp(-pow((r - 0.52 + 0.04 * sin(a)) * 19.0, 2.0))
+			v *= 0.93 + 0.07 * core - 0.14 * dull + 0.064 * arc * maxf(0.0, cos(a + 0.74))
+			im.set_pixel(x, y, Color(v, v, v * (0.96 + 0.04 * core)))
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
 
@@ -36,6 +41,14 @@ static func twigs() -> Texture2D:
 	]:
 		for i in range(1, line.size()):
 			_stroke(im, line[i - 1], line[i], 0.65 + 0.78 * (line.size() - i - 1))
+	# Полутень переплёта. На краях остаётся рассеянный свет неба.
+	for y in SIZE:
+		for x in SIZE:
+			var p := Vector2(x, y) / SIZE - Vector2(0.5, 0.5)
+			var frame := minf(absf(p.x + 0.05), absf(p.y - 0.085))
+			var edge := maxf(absf(p.x) * 1.32, absf(p.y))
+			var mask := (0.23 + 0.77 * smoothstep(0.009, 0.05, frame)) * (1.0 - 0.89 * smoothstep(0.32, 0.44, edge))
+			im.set_pixel(x, y, im.get_pixel(x, y) * mask)
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
 

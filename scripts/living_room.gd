@@ -6,6 +6,17 @@ const OPTICS := preload("res://scripts/living_optics.gd")
 const FLOOR := preload("res://shaders/living_floor.gdshader")
 const SETTINGS := preload("res://scripts/settings.gd")
 var cinematic := false
+var floor_mat: ShaderMaterial
+var glass_mat: ShaderMaterial
+var table_mat: ShaderMaterial
+var cup: Node3D
+var last_cup := Vector3.ZERO
+var dust: GPUParticles3D
+var old_dust: QuadMesh
+var soft_dust: QuadMesh
+var screen_gain := -1.0
+var next_screen := 0.0
+var tv_rest := Vector3.ZERO
 const BLINK_MIN := 29.0
 const BLINK_MAX := 54.0
 var rng := RandomNumberGenerator.new()
@@ -48,10 +59,17 @@ func setup(l: Node) -> void:
 	for id in ["MoonW", "MoonE"]:
 		var moon := l.get_node(id) as SpotLight3D
 		moon.light_projector = branches
-		moon.light_size = 0.035
+		# Рамы и стекло пакета отбрасывают глухую тень. Начало луча сразу за тюлем.
+		var west: bool = id == "MoonW"
+		moon.position = Vector3(-2.49, 1.92, -0.79) if west else Vector3(2.49, 1.92, -5.21)
+		moon.look_at(Vector3(0.38, 0.20, -3.43) if west else Vector3(-1.84, 0.87, -3.58))
+		moon.spot_angle = 23.0 if west else 19.0
+		moon.spot_angle_attenuation = 0.78
+		moon.spot_range = 6.3
+		moon.light_size = 0.06
 		# Оставляем рисунок веток на полу, без яркой синей пелены в воздухе.
-		moon.light_volumetric_fog_energy = 2.1
-		moon.light_color = Color("788db8")
+		moon.light_volumetric_fog_energy = 0.63
+		moon.light_color = Color("7194bc") if west else Color("6887a8")
 		moon.shadow_normal_bias = 2.0
 		moon.shadow_bias = 0.13
 		moons.append(moon)
@@ -62,7 +80,40 @@ func setup(l: Node) -> void:
 	if cinematic:
 		preload("res://scripts/living_cinema.gd").setup(l)
 	_materials()
-	l.get_node("MoonFill").light_energy = 0.16
+	preload("res://scripts/living_props.gd").setup(l)
+	var fill := l.get_node("MoonFill") as OmniLight3D
+	fill.light_energy = 0.39
+	fill.omni_range = 3.8
+	fill.light_color = Color("6888ab")
+	dust = l.get_node("Player/Dust")
+	old_dust = dust.draw_pass_1
+	soft_dust = old_dust.duplicate() as QuadMesh
+	soft_dust.size = Vector2(0.006, 0.006)
+	var mote := old_dust.material.duplicate() as StandardMaterial3D
+	mote.albedo_color = Color(0.85, 0.88, 0.90, 0.55)
+	mote.disable_receive_shadows = false
+	soft_dust.material = mote
+	cup = l.get_node("TeaGlass")
+	tv_rest = level.tv_light.position
+
+
+func _reflections() -> void:
+	var t: float = level.time_now
+	if (t < next_screen and level.tv_on and not level.tv_scare) or (not level.tv_on and screen_gain == 0.0):
+		return
+	next_screen = t + 0.083
+	var strength: float = level.tv_light.light_energy if level.tv_on else 0.0
+	if strength != screen_gain:
+		screen_gain = strength
+		floor_mat.set_shader_parameter("crt_gain", strength)
+		if glass_mat:
+			glass_mat.set_shader_parameter("crt_gain", strength)
+	# Смещаем тени при настройке. На устойчивом канале меняется только яркость.
+	if level.tv_on and level.dwell < 1.5:
+		var motion := Vector3(0.04 * sin(3.1*t), 0.023 * sin(4.3*t), 0.0)
+		level.tv_light.position = tv_rest + motion * (1.0 - smoothstep(0.9,1.5,level.dwell))
+	elif level.tv_light.position != tv_rest:
+		level.tv_light.position = tv_rest
 
 
 func _physics_process(_delta: float) -> void:
@@ -127,12 +178,21 @@ func _process(delta: float) -> void:
 	var pos := cam.global_position
 	var in_house := absf(pos.x) < 3.5 and pos.y > -0.25 and pos.y < 3.5
 	var weight := smoothstep(-6.4, -5.6, pos.z) * (1.0 - smoothstep(0.0, 1.8, pos.z)) if in_house else 0.0
+	if weight > 0.0 or (screen_gain > 0.0 and not level.tv_on):
+		_reflections()
 	if weight > 0.0:
+		# Чашка может съехать со стола во время события.
+		if table_mat and last_cup != cup.position:
+			last_cup = cup.position
+			table_mat.set_shader_parameter("cup_pos", cup.global_position)
 		if last_weight <= 0.0:
+			dust.draw_pass_1 = soft_dust
 			beam.light_projector = reflector
 			aim = -cam.global_basis.z
 		_light(delta, weight)
 	elif last_weight > 0.0:
+		dust.draw_pass_1 = old_dust
+		level.tv_light.position = tv_rest
 		beam.light_projector = original_projector
 		beam.rotation = original_rotation
 		near_gain = 1.0
@@ -170,6 +230,13 @@ func _materials() -> void:
 			continue
 		for mi in obj.find_children("*", "MeshInstance3D", true, false):
 			for i in mi.mesh.get_surface_count():
+				var source := mi.mesh.surface_get_material(i) as Material
+				if source and source.resource_name == "Glass":
+					if not glass_mat:
+						glass_mat = ShaderMaterial.new()
+						glass_mat.shader = preload("res://shaders/living_glass.gdshader")
+					mi.set_surface_override_material(i, glass_mat)
+					continue
 				var mat := mi.get_active_material(i) as ShaderMaterial
 				if mat and mat.shader == VENEER:
 					mat.set_shader_parameter("living_wood", true)
@@ -185,6 +252,8 @@ func _materials() -> void:
 					continue
 				var mat := ShaderMaterial.new()
 				mat.shader = DETAIL
+				if label == "TeaTable":
+					table_mat = mat
 				mat.set_shader_parameter("cinema", cinematic)
 				mat.set_shader_parameter("lamp", label == "LampTall")
 				mat.set_shader_parameter("base_tex", src.albedo_texture)
@@ -208,6 +277,7 @@ func _materials() -> void:
 func _surfaces() -> void:
 	var boards := ShaderMaterial.new()
 	boards.shader = FLOOR
+	floor_mat = boards
 	boards.set_shader_parameter("cinema", cinematic)
 	boards.set_shader_parameter("rug_inverse", level.get_node("Rug").global_transform.affine_inverse())
 	for suffix in ["00", "01", "10", "11"]:
@@ -233,7 +303,7 @@ func _television() -> void:
 	level.tv_mat.set_shader_parameter("aged_tube", true)
 	level.tv_light.light_size = 0.12
 	level.tv_light.omni_range = 3.65
-	level.tv_light.light_specular = 0.16
+	level.tv_light.light_specular = 0.27
 	# Сохранить узел и точку наведения для выключателя.
 	tv.get_node("PowerButton").visible = false
 	_panel(tv)

@@ -92,7 +92,8 @@ func _pos(n: String) -> Vector3:
 func _snd3d(n: String, p: Vector3, db := 0.0, pitch := 1.0) -> AudioStreamPlayer3D:
 	var a := AudioStreamPlayer3D.new()
 	a.stream = L._stream(n)
-	a.volume_db = db
+	# Оставляем длительность реплик и событий для сценария, убираем старые источники зала.
+	a.volume_db = -80.0 if n in ["clock_tick", "gramophone", "phone_ring"] else db
 	a.pitch_scale = pitch
 	a.unit_size = 3.0
 	L.add_child(a)

@@ -8,6 +8,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool has_nrm = false;
 uniform float tile = 0.5;               // метров на текстуру
+uniform bool moonlit = false;
 uniform bool tulle = false;             // тюль: прозрачная сетка
 uniform float cloth_len = 2.25;         // длина полотна
 uniform float sway = 1.0;               // сила сквозняка
@@ -54,6 +55,13 @@ void fragment() {
 	if (has_nrm) NORMAL_MAP = texture(nrm, uv).xyz;
 #ifdef TULLE
 	// тюль — отдельный вариант шейдера (scripts/curtains.gd): полупрозрачный, смешивается с фоном
+	// Холодный просвет сквозь тюль между планками рамы.
+	if (moonlit) {
+		vec2 p = vec2((UV.x-1.1)*0.73, UV.y-0.83);
+		float opening = (1.0 - smoothstep(0.42,0.55,abs(p.x))) * (1.0 - smoothstep(0.46,0.56,abs(p.y)));
+		float crossbar = smoothstep(0.0,0.055,min(abs(p.x),abs(p.y)));
+		EMISSION = vec3(0.066,0.122,0.20) * opening * (0.12 + 0.88 * crossbar) * (0.46+0.52*n);
+	}
 	ALBEDO *= 0.8;
 	ALPHA = c.a * 0.5;
 #endif

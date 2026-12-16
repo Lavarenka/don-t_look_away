@@ -205,13 +205,11 @@ func tv_mistake() -> void:
 	_tv_mist += 1
 	var kind := (_tv_mist - 1) % 3
 	if kind == 0:
-		# взрыв помех: экран вспыхивает, шипение на всю громкость, фонарь мигает
-		L.tv_static.volume_db += 12.0
+		# взрыв помех: экран вспыхивает, короткий скачок шипения, фонарь мигает
+		L.living_audio.boost = 1.4
 		L.player.flicker = 0.6
 		L._sfx("sting", -10.0, 0.8)
 		L.dwell = 0.0          # телевизор снова «шипит» помехами полторы секунды
-		await get_tree().create_timer(1.4).timeout
-		L.tv_static.volume_db -= 12.0
 	elif kind == 1:
 		# в серванте кто-то стучит изнутри, лампочки фонаря захлёбываются
 		for t in [0.0, 0.3, 0.3, 0.5]:

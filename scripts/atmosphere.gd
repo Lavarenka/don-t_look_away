@@ -38,6 +38,8 @@ func setup(level: Node) -> void:
 	for n in ["MoonW", "MoonE", "MoonNW", "MoonNE", "AMoonN", "AMoonS"]:
 		var m := L.get_node_or_null(n) as Light3D
 		if m:
+			if L.LIVING_ROOM_V2 and n in ["MoonW", "MoonE"]:
+				m.light_energy = 4.65 if n == "MoonW" else 4.15
 			moons.append(m)
 			moon_base[m] = m.light_energy
 	# лампы для мигания — только «декоративные», которыми не управляют загадки

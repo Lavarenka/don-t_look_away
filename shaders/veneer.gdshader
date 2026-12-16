@@ -89,6 +89,15 @@ void fragment() {
 		float sc = max(sc1, sc2) * smoothstep(0.3, 0.7, n_big) * age;
 		col = mix(col, col * 1.6 + 0.05, sc * 0.5);
 		rough = mix(rough, 0.6, sc);
+		if (living_wood) {
+			// На фасадах сколы тянутся вдоль кромки шпона вместе с дверцей.
+			float fibre = vnoise(g * vec2(340.0, 33.0));
+			float nick = smoothstep(0.73,0.93, fibre*0.64 + figure*0.31 + curv*0.55);
+			float score = smoothstep(0.91,0.99,vnoise(vec2(g.y*243.0+18.0*g.x,g.x*9.0)));
+			float damage = clamp(nick + score * smoothstep(0.38,0.71,figure),0.0,1.0);
+			col = mix(col, vec3(0.29,0.135,0.053)*(0.42+ring), damage*0.72);
+			rough = mix(rough,0.79,damage);
+		}
 		// на верхних гранях: кольца от стаканов и пыль
 		if (Nw.y > 0.7) {
 			vec2 cc = floor(q * 2.2) + 0.5;
