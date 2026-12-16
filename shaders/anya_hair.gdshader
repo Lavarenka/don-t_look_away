@@ -8,6 +8,7 @@ uniform sampler2D strand_tex : hint_default_white, filter_linear_mipmap_anisotro
 uniform vec3 base_color : source_color = vec3(0.022, 0.019, 0.020);
 uniform float alpha_cut = 0.40;
 uniform float sway = 1.0;
+uniform vec3 hair_drag = vec3(0.0);
 uniform float lift = 0.0;             // испуг: пряди чуть топорщатся (основной подъём — физикой)
 uniform float spec_k = 1.0;           // сила бликов (вид 4: занавесь перед лицом под фонарём не должна седеть — меньше)
 varying float v_t;
@@ -23,6 +24,11 @@ void vertex() {
 	vec3 w = vec3(sin(TIME * 0.9 + ph + VERTEX.y * 6.0), 0.0, cos(TIME * 0.7 + ph * 1.3 + VERTEX.y * 5.0));
 	VERTEX += w * 0.004 * COLOR.r * COLOR.r * sway;
 	VERTEX += NORMAL * 0.02 * lift * COLOR.r;
+	if (look7) {
+		float tail = smoothstep(0.22, 1.0, v_t);
+		VERTEX += hair_drag * tail;
+		VERTEX.x += 0.003 * sin(8.0*v_t + ph + TIME*1.6) * tail * sway;
+	}
 }
 
 void fragment() {
@@ -42,6 +48,16 @@ void fragment() {
 	SPECULAR = 0.32 * (0.5 + s.r) * spec_k;
 	ANISOTROPY = 0.6;
 	ANISOTROPY_FLOW = vec2(0.0, 1.0);
+	if (look7) {
+		float wet = 1.0 - smoothstep(0.12,0.86,s.g);
+		float strand = smoothstep(0.16,0.93,s.r);
+		ALBEDO = vec3(0.006,0.0055,0.0065) * (0.36+1.84*strand) * (0.5+v_seed) * shade;
+		ROUGHNESS = 0.53 - wet*0.15 + 0.08*v_seed;
+		SPECULAR = (0.13+0.22*strand)*spec_k;
+		ANISOTROPY = 0.82;
+		RIM = 0.037 * (0.25 + strand) * (1.0 - 0.65*v_under);
+		RIM_TINT = 0.12;
+	}
 #ifdef GHOSTLY
 	float gfr = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0);
 	float al = mix(0.75, 0.3, ghost) + gfr * 0.3;

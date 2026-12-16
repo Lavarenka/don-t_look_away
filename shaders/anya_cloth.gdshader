@@ -44,6 +44,17 @@ void fragment() {
 	BACKLIGHT = vec3(0.16, 0.15, 0.13);
 	RIM = rim;
 	RIM_TINT = 0.2;
+	if (look7) {
+		float age = a3_noise(UV*31.0) * 0.52 + a3_noise(UV*137.0)*0.19 + a3_noise(UV*9.0)*0.29;
+		float damp = smoothstep(0.45,0.86,v_hem+0.36*(age-0.45));
+		float border = smoothstep(0.75,0.83,v_hem+0.16*(age-0.5));
+		float dye = smoothstep(0.025,0.22,col.r-col.g);
+		ALBEDO *= mix(vec3(0.62,0.57,0.48),vec3(0.86,0.71,0.65),dye);
+		ALBEDO *= (0.74+0.38*age) * (1.0-0.42*damp-0.13*border);
+		NORMAL_MAP.xy += n2 * 0.08;
+		ROUGHNESS = mix(max(rough,0.73),0.52,damp);
+		BACKLIGHT *= 0.48;
+	}
 #ifdef GHOSTLY
 	float gfr = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0);
 	float breath = a3_noise(UV * 9.0 + vec2(TIME * 0.21, -TIME * 0.17)) * 0.6 + a3_noise(UV * 31.0 - TIME * 0.4) * 0.4;

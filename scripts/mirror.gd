@@ -244,6 +244,7 @@ func _scare_girl() -> void:
 	var back: Vector3 = p.global_basis.z
 	g.global_position = p.global_position + back * 0.85 + right * 0.32
 	L._face(g, glass.global_position)
+	sp.begin_watch(0.25)
 	var gl := OmniLight3D.new()                       # холодный свет только на неё (слой зеркала)
 	gl.light_color = Color(0.6, 0.7, 1.0)
 	gl.light_energy = 1.6

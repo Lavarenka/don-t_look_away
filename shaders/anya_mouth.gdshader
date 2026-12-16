@@ -34,6 +34,12 @@ void fragment() {
 	ALBEDO = col * tint.rgb;
 	ROUGHNESS = rough;
 	SPECULAR = 0.5;
+	if (look7) {
+		float edge = smoothstep(0.1,0.75,UV.y);
+		ALBEDO *= kind == 1 ? vec3(0.49,0.40,0.32)*(0.63+0.37*edge) : vec3(0.46,0.32,0.37);
+		ROUGHNESS = kind == 1 ? 0.52 : 0.57;
+		SPECULAR = 0.12;
+	}
 #ifdef GHOSTLY
 	ALPHA = clamp(mix(0.8, 0.4, ghost) * smoothstep(0.0, 0.5, a3_h), 0.0, 1.0);
 	ALPHA_HASH_SCALE = 1.0;

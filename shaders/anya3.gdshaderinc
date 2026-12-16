@@ -1,4 +1,6 @@
 // Аня v3 — общее для её шейдеров: оттенок, кровь, ореол по краю, «призрачность».
+uniform bool look7 = false;
+uniform float threat = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float blood = 0.0;            // 0..1: кровь проступает (по карте порогов в текстуре)
 uniform float rim = 0.06;             // холодный ореол по краю силуэта

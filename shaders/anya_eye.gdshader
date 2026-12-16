@@ -28,6 +28,20 @@ void fragment() {
 	float pulse = 0.85 + 0.15 * sin(TIME * 2.3) * sin(TIME * 0.7 + 1.3);
 	EMISSION = glow_color * iris * glow * glow_k * pulse * (0.6 + 0.8 * col.g) + vec3(1.0, 0.3, 0.2) * pm * glow * 0.01;
 	RIM = rim;
+	if (look7) {
+		vec2 xy = (UV - (distance(UV,iris_a)<distance(UV,iris_b) ? iris_a : iris_b)) / iris_r;
+		float rays = a3_noise(vec2(atan(xy.y, xy.x)*28.0, d*3.0));
+		float ring = smoothstep(0.65,0.90,d) * (1.0-smoothstep(0.90,1.05,d));
+		vec3 frost = mix(vec3(0.125,0.19,0.19),vec3(0.55,0.64,0.64),rays);
+		ALBEDO = mix(col * vec3(0.62,0.54,0.51),frost,iris) * (1.0 - 0.76*ring);
+		ALBEDO *= (1.0 - pm*0.82) * 0.19;
+		float glint = 1.0 - smoothstep(0.055,0.15,length(xy-vec2(-0.31,0.34)));
+		EMISSION = glow_color * pulse * min(glow,1.4) * glow_k * (frost*iris + vec3(0.24*ring));
+		EMISSION += vec3(0.49,0.63,0.73) * glint * min(glow,1.0);
+		ROUGHNESS = 0.32;
+		SPECULAR = 0.20;
+		RIM = 0.0;
+	}
 #ifdef GHOSTLY
 	ALPHA = clamp(mix(0.8, 0.4, ghost) * smoothstep(0.0, 0.5, a3_h), 0.0, 1.0);
 	ALPHA_HASH_SCALE = 1.0;

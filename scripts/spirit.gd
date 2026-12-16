@@ -47,7 +47,10 @@ const ANYA_V3 := true
 ## до вида 4 — метка anya3-before-hair (волосы вида 3 — tools/anya3/s3_hair_look3.py, cols_look3.py);
 ## до вида 5 — метка anya3-before-scary (лицо вида 4 — ANYA_FACE=plain при сборке или tools/anya3/s4_paint_look4.py);
 ## до вида 6 — метка anya3-before-sleeves (рукава вида 5 — tools/anya3/s2_gown_look5.py, s4_paint_look5.py, cols_look5.py).
-const V3_LOOK := 6
+## 7 — более юное лицо, мокрые пряди до талии. 6 — исходная модель и материалы.
+const V3_LOOK := 7
+const LOOK7_SCALE := 1.60 / 1.703
+const LOOK7 := {"model": "res://models/spirit3/look7/anya.glb", "glow_k": 0.17, "hair_spec": 0.68}
 const V3_FILES := {
 	1: {"model": "res://models/spirit3/anya.glb", "hair_json": "res://models/spirit3/anya_hair.json", "glow_k": 0.10,
 		"anims": "res://models/spirit3/anim_%s.res", "face": "res://models/spirit3/anya_face.json",
@@ -90,7 +93,18 @@ const V3_FILES := {
 const V3_EYE := "res://models/spirit3/anya_eye.json"         # где на текстуре глаз радужки
 const V3_COMMON := {"hair": "res://models/spirit3/tex/hair_strands.png", "lashes": "res://models/spirit3/tex/lashes.png",
 	"pores": "res://models/spirit3/tex/detail_pores.png", "weave": "res://models/spirit3/tex/detail_weave.png"}
-var V3_TEX: Dictionary = (V3_FILES[V3_LOOK] as Dictionary).merged(V3_COMMON)
+var V3_TEX: Dictionary = _textures(V3_LOOK)
+
+
+static func _textures(look: int) -> Dictionary:
+	var files: Dictionary = V3_FILES[6].merged(LOOK7, true) if look == 7 else V3_FILES[look]
+	return files.merged(V3_COMMON)
+
+var motion: SkeletonModifier3D
+var _far := false
+var _aggression := 0.0
+var _running := false
+var _detail_timer := 0.0
 ## Как кости прежнего рига (Mixamo) называются у v3 — чтобы сцены могли спрашивать кость одним именем: bone("Head").
 const V3_BONES := {"Hips": "root", "Spine": "spine05", "Spine1": "spine04", "Spine2": "spine03", "Chest": "spine01", "Neck": "neck01", "Head": "head",
 	"LeftShoulder": "clavicle_L", "RightShoulder": "clavicle_R", "LeftArm": "upperarm01_L", "RightArm": "upperarm01_R",
@@ -192,6 +206,8 @@ func _ready() -> void:
 		_face_loc = hr.affine_inverse() * (hr.origin + Vector3(0.0, 0.098, 0.1) / model.scale.x)
 	_blink_next = randf_range(2.0, 6.0)
 	play("idle")
+	if v3 and V3_LOOK == 7:
+		_refresh_visibility()
 
 
 ## Имя кости этой модели по имени прежнего рига без приставки: "Head", "LeftArm", "Spine1"…
@@ -233,6 +249,8 @@ static func v3_shader(n: String, ghostly := false) -> Shader:
 
 func _load_v3() -> void:
 	model = load(V3_TEX.model).instantiate()
+	if V3_LOOK == 7:
+		model.scale *= LOOK7_SCALE
 	add_child(model)
 	sk = model.find_children("*", "Skeleton3D", true, false)[0]
 	ap = AnimationPlayer.new()
@@ -289,6 +307,10 @@ func _load_v3() -> void:
 					sm.shader = v3_shader("anya_mouth")
 					sm.set_shader_parameter("kind", 0)
 			sm.set_meta("v3", nm)
+			if V3_LOOK == 7:
+				sm.set_shader_parameter("look7", true)
+				if nm == "skin_head":
+					sm.set_shader_parameter("head_skin", true)
 			g.set_surface_override_material(si, sm)
 			mats.append(sm)
 		if String(g.name).begins_with("Hair"):
@@ -297,6 +319,9 @@ func _load_v3() -> void:
 
 ## v3: мимика и физика волос (после «живости» — в скелете модификаторы идут по порядку).
 func _setup_v3() -> void:
+	if V3_LOOK == 7:
+		motion = preload("res://scripts/anya_motion.gd").new()
+		sk.add_child(motion)
 	face = preload("res://scripts/spirit3_face.gd").new()
 	face.units_path = V3_TEX.face
 	sk.add_child(face)
@@ -379,6 +404,8 @@ func _hair_apply() -> void:
 		var st := HAIR_STIFF * (1.0 if _hair_front[i] > 0.5 else 0.55)
 		if _hair_wet and _hair_front[i] > 0.5:
 			st *= HAIR_WET_FRONT
+		if motion and _running:
+			st *= 2.8 if _hair_front[i] > 0.5 else 1.55
 		hair_sim.set_stiffness(i, lerpf(st, HAIR_STIFF_LOOSE, k))
 		hair_sim.set_gravity(i, lerpf(HAIR_WET_GRAVITY if _hair_wet else HAIR_GRAVITY, HAIR_GRAVITY_LOOSE, k) * (1.0 - 1.9 * lift))
 
@@ -391,6 +418,18 @@ var _vis_dirty := false
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and v3:
 		_vis_dirty = true
+		if motion and is_inside_tree():
+			_refresh_visibility.call_deferred()
+
+
+func _refresh_visibility() -> void:
+	if not is_inside_tree():
+		return
+	# Скрытые экземпляры не обновляют ни скелет, ни проигрыватель.
+	# Таймеры и управление из сценариев остаются на родительском узле.
+	model.process_mode = PROCESS_MODE_INHERIT if is_visible_in_tree() else PROCESS_MODE_DISABLED
+	_inert_ready = false
+	_detail_timer = 0.0
 
 
 ## Каждый кадр: по наклону головы решить, держат ли волосы форму или висят.
@@ -562,6 +601,10 @@ func play_from(n: String, t: float, speed := 0.8) -> void:
 
 ## Бег (HAIR_HOLD_RUN): физика прядей стоит — волосы держат причёску; on = false — снова качаются, с текущей позы.
 func _hair_hold(on: bool) -> void:
+	if motion:
+		_running = on
+		_hair_apply()
+		return
 	if not v3 or hair_sim == null or not (_hair_wet and HAIR_NEVER_UP and HAIR_HOLD_RUN):
 		return
 	if hair_sim.active != on:
@@ -740,6 +783,10 @@ func set_layer(mask: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if motion:
+		if not is_visible_in_tree():
+			return
+		_update_look7(delta)
 	_t += delta
 	_update_face(delta)
 	if ALIVE:
@@ -750,7 +797,10 @@ func _process(delta: float) -> void:
 	if v3:
 		_hair_tick(delta)
 		if _part:
-			_part.amount = 0.0 if (_hair_wet and HAIR_NEVER_UP) else maxf(hair_part, _scream_part)
+			if motion:
+				_part.amount = 0.20 * _aggression
+			else:
+				_part.amount = 0.0 if (_hair_wet and HAIR_NEVER_UP) else maxf(hair_part, _scream_part)
 		return
 	# положение рук для шейдера: рукава висят на них под своим весом
 	for s in ["Left", "Right"]:
@@ -877,8 +927,104 @@ func _alive(delta: float) -> void:
 	_hem_v += ((-pv * 0.045).limit_length(0.12) - _hem_x) * 30.0 * d - _hem_v * 4.0 * d
 	_hem_x += _hem_v * d
 	var to_mesh := _mi.global_basis.inverse()
-	_p("hair_drag", to_mesh * _hair_x)
-	_p("hem_drag", to_mesh * _hem_x)
+	if motion:
+		hair_mat.set_shader_parameter("hair_drag", to_mesh * _hair_x * 0.24)
+		(_mi.get_active_material(0) as ShaderMaterial).set_shader_parameter("hem_drag", to_mesh * _hem_x * 0.32)
+	else:
+		_p("hair_drag", to_mesh * _hair_x)
+		_p("hem_drag", to_mesh * _hem_x)
+
+
+## Пауза при встрече. Двигаются глаза, затем голова, последней появляется улыбка.
+var _stare := -1.0
+var _lean := 0.0
+var in_beam := false
+var watch_point := Vector3.ZERO
+
+
+func _track_eyes() -> void:
+	# Только в этом сигнале поза включает наклон из-за косяка.
+	watch_point = sk.global_transform * (sk.get_bone_global_pose(_head_b) * _face_loc)
+
+
+func begin_watch(lean := 0.0) -> void:
+	if not motion:
+		return
+	freeze("idle", 0.8)
+	_track_eyes()
+	if not sk.skeleton_updated.is_connected(_track_eyes):
+		sk.skeleton_updated.connect(_track_eyes)
+	_stare = 0.0
+	_lean = lean
+	in_beam = false
+	watch_head = false
+	murmur = false
+	_blink = 0.0
+	_blink_t = -1.0
+	_blink_next = 15.0
+	life.life = 0.0
+	life.look_w = 0.0
+	face.look_w = 0.0
+	_vis_dirty = true
+	_inert_ready = false
+
+
+func end_watch() -> void:
+	if _stare < 0.0:
+		return
+	_stare = -1.0
+	sk.skeleton_updated.disconnect(_track_eyes)
+	in_beam = false
+	motion.lean = 0.0
+	watch_head = true
+	murmur = true
+	life.life = 1.0
+	face.extra = {}
+	face.claw = 0.0
+	_blink_next = randf_range(3.0, 7.0)
+	set_eyes(0.45)
+	play("idle", 0.4, 0.0)
+
+
+func _update_look7(delta: float) -> void:
+	if _stare >= 0.0:
+		_stare += delta * (1.65 if in_beam else 1.0)
+		watch_head = _stare > 0.38
+		life.life = smoothstep(0.38, 1.28, _stare) * 0.82
+		var smile := smoothstep(0.72, 1.55, _stare)
+		motion.lean = _lean * smoothstep(0.0, 0.6, _stare) - 0.23 * smile
+		face.claw = smile * 0.48
+		face.extra = {"MouthLeftPullUp": smile, "LeftCheekUp": smile * 0.67, "MouthRightPullDown": smile * 0.22}
+		set_eyes(0.32 + 0.36 * smile + (0.38 if in_beam else 0.0))
+	_detail_timer -= delta
+	if _detail_timer <= 0.0:
+		_detail_timer = 0.18
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var distance := cam.global_position.distance_to(global_position)
+			var far := distance > (7.5 if _far else 9.0)
+			if _far != far:
+				_far = far
+				face.active = not far
+				skirt.active = not far
+				hair_sim.active = not far
+				_vis_dirty = true
+	var attack := maxf(mouth, grimace * 0.8)
+	if _running:
+		attack = maxf(attack, 0.65)
+	var strength := move_toward(_aggression, attack, delta * (8.0 if attack > _aggression else 2.1))
+	if strength != _aggression:
+		_aggression = strength
+		_p("threat", strength)
+	motion.walking = ap.current_animation == "g/walk" and ap.speed_scale > 0.0
+	motion.phase = ap.current_animation_position / maxf(ap.current_animation_length, 0.01) if motion.walking else 0.0
+	motion.attack = _aggression
+	motion.running = _running
+	skirt.travel = 0.96 if _running else 0.64
+	if _running or motion.walking:
+		skirt.lag = 19.0 if _running else 14.0
+	else:
+		skirt.lag = 10.5
 
 
 ## Поза головы — уже после «живости» (рывки головы), иначе рот съезжал бы при рывках.

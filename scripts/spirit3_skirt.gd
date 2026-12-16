@@ -8,6 +8,8 @@ extends SkeletonModifier3D
 var hang := 0.75              ## 0 — форма балахона поворачивается вместе с тазом, 1 — висит строго вниз
 var lift := 0.0               ## 0..1 — «всплывает» (волосы дыбом): подол приподнимается и расходится
 var lag := 12.0               ## как быстро ткань догоняет (больше — жёстче)
+var travel := 0.0             ## доля смещения всей фигуры, передаваемая ткани до расчёта инерции
+var _last_origin := Vector3.ZERO
 const MARGIN := 0.015         ## зазор между тканью и ногой
 const THIGH_R := 0.082         ## бедро и голень у вида 3 (95 % вершин ближе к кости — tools/anya3/leg_r.py)
 const SHIN_R := 0.066
@@ -87,6 +89,8 @@ func _process_modification() -> void:
 	if sk == null or _chains.is_empty() or _root < 0:
 		return
 	var xf := sk.global_transform
+	var carry := (xf.origin - _last_origin) * travel
+	_last_origin = xf.origin
 	var inv := xf.affine_inverse()
 	var down: Vector3 = (inv.basis * Vector3.DOWN).normalized()      # тяжесть — в осях скелета
 	var up := -down
@@ -123,7 +127,7 @@ func _process_modification() -> void:
 			# запаздывание (в мире): ткань догоняет, а не прыгает за телом
 			var prev: Array = _prev[ci] if _prev[ci] != null else []
 			if not _snap and prev.size() > j and (prev[j] as Vector3).distance_to(xf * q) < 0.6:
-				q = inv * (prev[j] as Vector3).lerp(xf * q, k_lag)
+				q = inv * ((prev[j] as Vector3) + carry).lerp(xf * q, k_lag)
 				q = p + (q - p).normalized() * L
 			# ноги — жёстко (после запаздывания): отвести кость наружу от оси тела, пока ни сустав, ни сама кость
 			# (точки вдоль неё) не в капсулах; точке на доле t длины нужен сдвиг конца в 1/t раз больше (рычаг)

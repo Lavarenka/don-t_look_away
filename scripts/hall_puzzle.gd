@@ -262,13 +262,14 @@ func _face_pop() -> void:
 	fwd.y = 0.0
 	fwd = fwd.normalized()
 	var at := cam.global_position + fwd * 0.62
-	_anya.global_position = Vector3(at.x, cam.global_position.y - 1.6, at.z)
+	_anya.end_watch()
+	_anya.global_position = Vector3(at.x, cam.global_position.y - (1.51 if _anya.motion else 1.6), at.z)
 	_anya.rotation.y = atan2(-fwd.x, -fwd.z)
 	_anya.play_from("idle", 1.0, 0.3)
 	_anya.set_blood(1.0)
 	var face := OmniLight3D.new()
 	face.light_color = Color(0.75, 0.82, 1.0)
-	face.light_energy = 2.0
+	face.light_energy = 0.62 if _anya.motion else 2.0
 	face.omni_range = 1.4
 	face.position = Vector3(0, 1.5, 0.45)
 	_anya.add_child(face)
@@ -298,7 +299,7 @@ func ghost_lunge(g: Node3D, after := Callable(), keep_pos := false) -> void:
 	var fwd: Vector3 = L.player.forward()
 	fwd.y = 0.0
 	fwd = fwd.normalized()
-	var feet_y: float = cam.global_position.y - 1.52
+	var feet_y: float = cam.global_position.y - (1.43 if g.motion else 1.52)
 	g.set_layer(1 | MIRROR_LAYER)          # теперь её видно и без осколка
 	g.visible = true
 	if not keep_pos:                       # иначе прыгает оттуда, где уже стоит
@@ -314,7 +315,7 @@ func ghost_lunge(g: Node3D, after := Callable(), keep_pos := false) -> void:
 	# мертвенный свет на лице — чтобы в темноте её было видно целиком
 	var face := OmniLight3D.new()
 	face.light_color = Color(0.75, 0.82, 1.0)
-	face.light_energy = 1.6
+	face.light_energy = 0.65 if g.motion else 1.6
 	face.omni_range = 1.6
 	face.position = Vector3(0, 1.45, 0.55)
 	g.add_child(face)
@@ -322,8 +323,12 @@ func ghost_lunge(g: Node3D, after := Callable(), keep_pos := false) -> void:
 	if g.has_method("scream"):
 		g.scream(0.6)
 	L._sfx("sting", 0.0)
-	var to := cam.global_position + fwd * 0.38
-	create_tween().tween_property(g, "global_position", Vector3(to.x, feet_y + 0.06, to.z), 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	var to := cam.global_position + fwd * (0.43 if g.motion else 0.38)
+	# При наклоне камеры оставляем глаза в кадре во время выпада.
+	var y := feet_y + 0.06
+	if g.motion:
+		y = cam.global_position.y - 1.46 + clampf(-cam.global_basis.z.y * 0.32, -0.16, 0.16)
+	create_tween().tween_property(g, "global_position", Vector3(to.x, y, to.z), 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	L.player.shake = 1.0
 	L.red_flash.color.a = 0.3
 	create_tween().tween_property(L.red_flash, "color:a", 0.0, 0.9)
@@ -616,12 +621,14 @@ func _update_corridor(delta: float) -> void:
 		if _anya_seen > 0.6 and not _anya_alive:
 			_anya_alive = true
 			_anya.play_from("zidle", 0.3, 0.55)
+			_anya.begin_watch(-0.26)
 			_anya.set_blood(0.6)
 			L._sfx("heartbeat", -8.0)
 		if _anya_seen > 2.4 and not _anya_gone:
 			_anya_gone = true          # «у лица» — один раз за игру
 			_face_pop()
 	elif _anya_seen > 0.6 and _raise <= 0.0:
+		_anya.end_watch()
 		_anya_seen = 0.0
 		_anya_alive = false
 		_anya.play("idle", 0.4)

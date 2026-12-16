@@ -1694,6 +1694,8 @@
 !/models/spirit3/look6/tex/gown_mask.png.import
 !/models/spirit3/look6/tex/gown_normal.png
 !/models/spirit3/look6/tex/gown_normal.png.import
+!/models/spirit3/look7/anya.glb
+!/models/spirit3/look7/anya.glb.import
 !/models/spirit3/tex/detail_pores.png
 !/models/spirit3/tex/detail_pores.png.import
 !/models/spirit3/tex/detail_weave.png
@@ -1963,6 +1965,8 @@
 !/scenes/main.tscn
 !/scenes/menu.tscn
 !/scenes/tools/render_menu_plate.tscn
+!/scripts/anya_motion.gd
+!/scripts/anya_motion.gd.uid
 !/scripts/anya_showcase.gd
 !/scripts/anya_showcase.gd.uid
 !/scripts/atmosphere.gd
@@ -2329,6 +2333,7 @@
 !/textures/wallpaper/wallpaper_nursery_normal.png.import
 !/textures/wallpaper/wallpaper_nursery_rough.png
 !/textures/wallpaper/wallpaper_nursery_rough.png.import
+!/tools/anya3/look7.py
 !/tools/git_used.py
 !/tools/render_menu_plate.gd
 !/tools/render_menu_plate.gd.uid

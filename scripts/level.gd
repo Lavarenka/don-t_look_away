@@ -78,6 +78,9 @@ var events := {}            ## какие сценки уже случились
 var shade_mode := ""        ## что сейчас делает призрак
 var shade_t := 0.0
 var shade_seen_t := 0.0
+var watcher: Node3D
+var _beam_t := 0.0
+var _can_step := false
 var guest_hidden_t := -1.0
 
 # HUD
@@ -105,7 +108,7 @@ const RUNNER_ON := false     ## бегущий призрак в коридор�
 const TEST_GRAB := false     ## ПРОБНЫЙ скример в прихожей: новая Аня держит за голову и кричит в лицо (scripts/test_grab.gd)
 ## ТЕСТ: в начале игры в прихожей стоит Аня v3 и по кругу показывает позы, движения, челюсть и лицо, волосы
 ## (scripts/anya_showcase.gd; F7/F6 — номера, F5 — пауза, F4 — подсветка). Для релиза — false.
-const ANYA_TEST := true
+const ANYA_TEST := false
 const LIVING_ROOM_V2 := true  # false — исходные модели, свет и материалы зала
 const LOUD := ["scream", "scream_mask", "scream_cabinet", "cabinet_riser", "cabinet_final", "sting", "bang", "whisper_harsh", "girl_appear", "phone_call", "gurgle", "pipes", "heartbeat", "far_moan", "far_whisper", "far_scream"]
 var tv_mat: ShaderMaterial
@@ -357,7 +360,7 @@ func _ready() -> void:
 	SETTINGS.apply_general()
 	_lt("бегущая девочка, настройки")
 	_lt_save()
-	if ANYA_TEST and not Engine.has_meta("chapter"):
+	if (ANYA_TEST or "--anya-showcase" in OS.get_cmdline_user_args()) and not Engine.has_meta("chapter"):
 		events["doorway"] = true             # пролёт призрака в проёме зала — не мешать показу
 		var show := preload("res://scripts/anya_showcase.gd").new()
 		add_child(show)
@@ -407,6 +410,7 @@ const CORR_LEAP_UP := 0.15           ##   на столько вверх (лиц
 const CORR_LEAP_TILT := 0.15         ##   и откидывается назад (рад) — лицом в объектив, а не макушкой
 var corr_run := false
 var _corr_step_t := 0.0
+var _corr_pause := 0.0
 var _corr_lamp: OmniLight3D
 
 
@@ -421,7 +425,11 @@ func _corridor_run() -> void:
 			g.skirt.reset()
 	g.set_blood(0.6)
 	g.set_shiver(0.0)
-	g.play("run", 1.3 * CORR_RUN_SPEED / 4.4, 0.0)
+	_corr_pause = 0.52 if g.motion else 0.0
+	if g.motion:
+		g.begin_watch(-0.24)
+	else:
+		g.play("run", 1.3 * CORR_RUN_SPEED / 4.4, 0.0)
 	if _corr_lamp == null:                   # еле заметный холодный отсвет — силуэт видно и вдали от фонаря
 		_corr_lamp = OmniLight3D.new()
 		_corr_lamp.light_color = Color(0.6, 0.7, 1.0)
@@ -439,6 +447,12 @@ func _corridor_run() -> void:
 func _update_corr_run(delta: float) -> void:
 	if not corr_run:
 		return
+	if _corr_pause > 0.0:
+		_corr_pause -= delta
+		if _corr_pause > 0.0:
+			return
+		run_girl.end_watch()
+		run_girl.play("run", 1.3 * CORR_RUN_SPEED / 4.4, 0.045)
 	var to: Vector3 = player.global_position - zombie.global_position
 	to.y = 0.0
 	var d := to.length()
@@ -451,7 +465,7 @@ func _update_corr_run(delta: float) -> void:
 		return
 	zombie.global_position += to / maxf(d, 0.001) * (d - left)
 	var k := smoothstep(0.0, 1.0, clampf((CORR_LEAP - left) / (CORR_LEAP - CORR_RUN_HIT), 0.0, 1.0))
-	zombie.global_position.y = CORR_RUN_FROM.y + CORR_LEAP_UP * k
+	zombie.global_position.y = CORR_RUN_FROM.y + (CORR_LEAP_UP + (0.09 if run_girl.motion else 0.0)) * k
 	zombie.rotation.x = -CORR_LEAP_TILT * k
 	_corr_step_t -= delta
 	if _corr_step_t <= 0.0 and k < 0.3:     # в прыжке шагов уже нет
@@ -878,8 +892,16 @@ func _sees(p: Vector3, max_angle := 0.5, need_light := true) -> bool:
 ## Призрак «краем глаза»: сбоку, в поле зрения, но не там, куда смотришь.
 ## Шёпот с его стороны и мигание фонаря цепляют взгляд; посмотрел прямо — исчез.
 func _glance_ghost() -> void:
-	if shade.visible:
+	if shade.visible or busy or phase != "hall" or code_progress >= CHANNEL_CODE.size():
 		return
+	# За правым или левым косяком со стороны прихожей. Не появляться в поле зрения.
+	if watcher.motion and player.global_position.z < -1.45:
+		var side := -1.0 if player.global_position.x > 0.0 else 1.0
+		var jamb := Vector3(side * 0.57, 0.0, 0.34)
+		if player.forward().angle_to(jamb + Vector3.UP * 1.4 - player.cam.global_position) > 1.48:
+			_shade_show(jamb, "jamb")
+			_sfx3d("whisper", jamb + Vector3.UP * 1.4, -4.0, 0.86)
+			return
 	var fwd: Vector3 = player.forward()
 	fwd.y = 0.0
 	fwd = fwd.normalized()
@@ -983,11 +1005,18 @@ func _doorway_walk() -> void:
 
 
 func _shade_show(pos: Vector3, mode: String) -> void:
+	watcher.end_watch()
 	_shade_light(mode == "glance")
 	shade.global_position = pos
 	shade.visible = true
 	_face(shade, player.global_position)
 	shade_mode = mode
+	_beam_t = 0.0
+	_can_step = mode != "behind"
+	if watcher.motion and mode in ["jamb", "peek", "glance", "behind"]:
+		var lean := -signf(pos.x) if mode == "jamb" else 0.36
+		watcher.begin_watch(lean)
+		_shade_lamp.light_energy = 0.12 if mode != "glance" else 0.23
 	shade_t = 0.0
 	shade_seen_t = 0.0
 
@@ -1005,6 +1034,7 @@ func _shade_light(on: bool) -> void:
 
 
 func _shade_hide(sting := false, flicker := true) -> void:
+	watcher.end_watch()
 	if flicker:
 		player.flicker = 0.25
 		_sfx("click", -8.0)
@@ -1016,10 +1046,53 @@ func _shade_hide(sting := false, flicker := true) -> void:
 		player.shake = 0.5
 
 
+## Один шаг за спину, только когда обе точки вне кадра и есть место для фигуры.
+func _step_behind() -> void:
+	var pos := _behind_player(1.75)
+	if pos.z < -5.6 or pos.z > -0.45 or player.global_position.distance_to(pos) < 1.15:
+		return
+	if player.forward().angle_to(pos + Vector3.UP * 1.4 - player.cam.global_position) < 1.65:
+		return
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.27
+	shape.height = 1.58
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform.origin = pos + Vector3.UP * 0.85
+	if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+		return
+	_shade_show(pos, "behind")
+	_sfx3d("step2", pos, -4.0, 0.81)
+
+
+func _update_watcher(delta: float, dist: float) -> void:
+	if busy or phase != "hall" or tv_scare or code_progress >= CHANNEL_CODE.size():
+		_shade_hide(false, false)
+		return
+	var head: Vector3 = watcher.watch_point
+	var looked := _sees(head, 0.44, false)
+	watcher.in_beam = looked and player.is_light_lit() and player.forward().angle_to(head - player.cam.global_position) < 0.26
+	_beam_t = move_toward(_beam_t, 1.0 if watcher.in_beam else 0.0, delta)
+	if looked:
+		shade_seen_t += delta
+	if dist < 0.95 or _beam_t >= 0.85 or shade_seen_t > (0.98 if shade_mode == "behind" else 2.2):
+		_sfx3d("whisper", head, -6.0, 0.8)
+		_shade_hide(shade_mode == "behind")
+	elif shade_t > 10.0:
+		_shade_hide(false, false)
+	elif _can_step and shade_seen_t > 0.16 and player.forward().angle_to(head - player.cam.global_position) > 1.65:
+		# Проверка физики ровно один раз за появление, даже если место занято.
+		_can_step = false
+		_step_behind()
+
+
 func _update_shade(delta: float) -> void:
 	if not shade.visible:
 		return
 	shade_t += delta
+	if watcher.motion and shade_mode in ["glance", "peek", "behind", "jamb"]:
+		_update_watcher(delta, shade.global_position.distance_to(player.global_position))
+		return
 	var head: Vector3 = shade.global_position + Vector3(0, 1.5, 0)
 	var seen := _sees(head, 0.55)
 	if seen:
@@ -1102,7 +1175,7 @@ func _room_toward(dir: Vector3, d: float) -> float:
 
 
 func _check_events() -> void:
-	# за креслом стоит женщина в окровавленном платье — пока на неё не смотрят
+	# Аня появляется за креслом, пока на него не смотрят.
 	if events.has("peek_wait") and not events.has("peek") and not shade.visible and phase == "hall":
 		var chair := Vector3(-0.3, 1.2, -3.0)
 		if player.forward().angle_to(chair - player.cam.global_position) > 1.2:
@@ -1512,6 +1585,7 @@ func _setup_girl() -> void:
 		c.queue_free()
 	var sh: Node3D = preload("res://scripts/spirit.gd").new()
 	shade.add_child(sh)
+	watcher = sh
 	sh.play("idle", 0.4)
 	sh.set_blood(0.35)
 	_prep_pass_ghost()
