@@ -6,6 +6,12 @@
 !/CREDITS.txt
 !/README.md
 !/ROOM_TV.md
+!/scripts/foyer*.gd
+!/scripts/foyer*.gd.uid
+!/shaders/foyer*.gdshader
+!/shaders/foyer*.gdshader.uid
+!/audio/foyer/*.wav
+!/audio/foyer/*.wav.import
 !/scripts/living_tension.gd
 !/scripts/living_tension.gd.uid
 !/shaders/living_portrait.gdshader

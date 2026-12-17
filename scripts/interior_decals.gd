@@ -23,9 +23,9 @@ static func place(level: Node3D) -> void:
 	_ceil(root, "stain_leak", Vector3(-0.7, CEIL, 0.9), Vector2(0.8, 0.7), 1.3, 0.6)
 	_ceil(root, "soot", Vector3(0.0, CEIL, 3.0), Vector2(1.0, 1.0), 0.0, 0.7)          # над лампочкой
 	_wall(root, "crack", Vector3(-0.2, 2.25, 0.14), Vector3(0, 0, -1), Vector2(0.45, 0.9), 0.9)   # над проёмом в зал
-	_wall(root, "mold_corner", Vector3(1.0, 0.35, 5.86), Vector3(0, 0, 1), Vector2(0.9, 0.9), 0.9, true)
-	_web(root, Vector3(-1.06, CEIL, 5.86), Vector3(1, 0, 0), Vector3(0, 0, -1), 0.55)
-	_web(root, Vector3(1.06, CEIL, 0.14), Vector3(-1, 0, 0), Vector3(0, 0, 1), 0.42)
+	_wall(root, "mold_corner", Vector3(1.65, 0.35, 5.86), Vector3(0, 0, 1), Vector2(0.9, 0.9), 0.9, true)
+	_web(root, Vector3(-1.81, CEIL, 5.86), Vector3(1, 0, 0), Vector3(0, 0, -1), 0.55)
+	_web(root, Vector3(1.81, CEIL, 0.14), Vector3(-1, 0, 0), Vector3(0, 0, 1), 0.42)
 	# --- зал
 	_ceil(root, "stain_leak", Vector3(-2.1, CEIL, -0.9), Vector2(1.8, 1.4), 0.7, 0.9)   # у окна — там течёт крыша
 	_ceil(root, "stain_leak", Vector3(1.9, CEIL, -4.9), Vector2(1.1, 0.9), 2.2, 0.7)

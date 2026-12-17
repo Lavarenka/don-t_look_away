@@ -277,7 +277,7 @@ height = 0.04
 size = Vector3(6.6, 0.2, 26.2)
 
 [sub_resource type="BoxShape3D" id="shape_ColX6"]
-size = Vector3(2.6, 2.8, 0.2)
+size = Vector3(4.1, 2.8, 0.2)
 
 [sub_resource type="BoxShape3D" id="shape_ColX0a"]
 size = Vector3(2.6, 2.8, 0.2)
@@ -1220,7 +1220,7 @@ environment = SubResource("env")
 
 [node name="Wall1" parent="." instance=ExtResource("e15")]
 rotation = Vector3(0, 3.14159, 0)
-scale = Vector3(0.208333, 1, 0.5)
+scale = Vector3(0.520833, 1, 0.5)
 position = Vector3(-0.6, 0, 6.0085)
 
 [node name="FrontDoorWall" parent="." instance=ExtResource("e16")]
@@ -1230,13 +1230,13 @@ position = Vector3(0.599, 0, 6.0085)
 
 [node name="Wall2" parent="." instance=ExtResource("e15")]
 rotation = Vector3(0, 3.14159, 0)
-scale = Vector3(0.208333, 1, 0.5)
-position = Vector3(1.1, 0, 6.0085)
+scale = Vector3(0.520833, 1, 0.5)
+position = Vector3(1.85, 0, 6.0085)
 
 [node name="Wall3" parent="." instance=ExtResource("e15")]
 rotation = Vector3(0, 0, 0)
-scale = Vector3(0.208333, 1, 0.5)
-position = Vector3(-1.1, 0, -0.0085)
+scale = Vector3(0.520833, 1, 0.5)
+position = Vector3(-1.85, 0, -0.0085)
 
 [node name="DwHall" parent="." instance=ExtResource("e16")]
 rotation = Vector3(0, 0, 0)
@@ -1245,28 +1245,28 @@ position = Vector3(-0.599, 0, -0.0085)
 
 [node name="Wall4" parent="." instance=ExtResource("e15")]
 rotation = Vector3(0, 0, 0)
-scale = Vector3(0.208333, 1, 0.5)
+scale = Vector3(0.520833, 1, 0.5)
 position = Vector3(0.6, 0, -0.0085)
 
 [node name="Wall5" parent="." instance=ExtResource("e15")]
 rotation = Vector3(0, 1.5708, 0)
 scale = Vector3(1.20833, 1, 0.5)
-position = Vector3(-1.2085, 0, 3)
+position = Vector3(-1.9585, 0, 3)
 
 [node name="Wall6" parent="." instance=ExtResource("e15")]
 rotation = Vector3(0, 1.5708, 0)
 scale = Vector3(1.20833, 1, 0.5)
-position = Vector3(-1.2085, 0, 5.9)
+position = Vector3(-1.9585, 0, 5.9)
 
 [node name="Wall7" parent="." instance=ExtResource("e15")]
 rotation = Vector3(0, -1.5708, 0)
 scale = Vector3(1.20833, 1, 0.5)
-position = Vector3(1.2085, 0, 0.1)
+position = Vector3(1.9585, 0, 0.1)
 
 [node name="Wall8" parent="." instance=ExtResource("e15")]
 rotation = Vector3(0, -1.5708, 0)
 scale = Vector3(1.20833, 1, 0.5)
-position = Vector3(1.2085, 0, 3)
+position = Vector3(1.9585, 0, 3)
 
 [node name="Wall9" parent="." instance=ExtResource("e15")]
 rotation = Vector3(0, 3.14159, 0)
@@ -1410,22 +1410,22 @@ position = Vector3(1.2085, 0, -8.46)
 
 [node name="HallFloor00" parent="." instance=ExtResource("e18")]
 rotation = Vector3(0, 0, 0)
-scale = Vector3(0.876494, 1, 1.15538)
+scale = Vector3(1.47409, 1, 1.1568)
 position = Vector3(0, -0.04, 1.55)
 
 [node name="HallCeil00" parent="." instance=ExtResource("e19")]
 rotation = Vector3(0, 0, 0)
-scale = Vector3(0.876494, 1, 1.15538)
+scale = Vector3(1.47409, 1, 1.1568)
 position = Vector3(0, 2.8, 1.55)
 
 [node name="HallFloor01" parent="." instance=ExtResource("e18")]
 rotation = Vector3(0, 0, 0)
-scale = Vector3(0.876494, 1, 1.15538)
+scale = Vector3(1.47409, 1, 1.1568)
 position = Vector3(0, -0.04, 4.45)
 
 [node name="HallCeil01" parent="." instance=ExtResource("e19")]
 rotation = Vector3(0, 0, 0)
-scale = Vector3(0.876494, 1, 1.15538)
+scale = Vector3(1.47409, 1, 1.1568)
 position = Vector3(0, 2.8, 4.45)
 
 [node name="LivingFloor00" parent="." instance=ExtResource("e18")]
@@ -1612,14 +1612,14 @@ shape = SubResource("shape_ColXm18c")
 
 [node name="ColZm1p2_0" type="StaticBody3D" parent="."]
 rotation = Vector3(0, 0, 0)
-position = Vector3(-1.2, 1.4, 3)
+position = Vector3(-1.95, 1.4, 3)
 
 [node name="Shape" type="CollisionShape3D" parent="ColZm1p2_0"]
 shape = SubResource("shape_ColZm1p2_0")
 
 [node name="ColZ1p2_0" type="StaticBody3D" parent="."]
 rotation = Vector3(0, 0, 0)
-position = Vector3(1.2, 1.4, 3)
+position = Vector3(1.95, 1.4, 3)
 
 [node name="Shape" type="CollisionShape3D" parent="ColZ1p2_0"]
 shape = SubResource("shape_ColZ1p2_0")
@@ -1673,11 +1673,11 @@ shape = SubResource("shape_door")
 [node name="HallLampTall" parent="." instance=ExtResource("e21")]
 rotation = Vector3(0, 0, 0)
 scale = Vector3(1, 1, 1)
-position = Vector3(-0.75, 0, 0.75)
+position = Vector3(-1.48, 0, 0.64)
 
 [node name="HallLampTallCol" type="StaticBody3D" parent="."]
 rotation = Vector3(0, 0, 0)
-position = Vector3(-0.75, 1.1, 0.75)
+position = Vector3(-1.48, 1.1, 0.64)
 
 [node name="Shape" type="CollisionShape3D" parent="HallLampTallCol"]
 shape = SubResource("shape_HallLampTallCol")
@@ -1685,44 +1685,44 @@ shape = SubResource("shape_HallLampTallCol")
 [node name="HallVase" parent="." instance=ExtResource("e22")]
 rotation = Vector3(0, 0, 0)
 scale = Vector3(1, 1, 1)
-position = Vector3(-0.85, 0, 5.4)
+position = Vector3(-1.57, 0, 5.59)
 
 [node name="HallRunner" parent="." instance=ExtResource("e23")]
 rotation = Vector3(0, 1.5708, 0)
-scale = Vector3(1, 1, 1)
+scale = Vector3(1.93, 0.52, 1.23)
 position = Vector3(0, 0, 3)
 
 [node name="HallPainting" parent="." instance=ExtResource("e24")]
 rotation = Vector3(0, 1.5708, 0)
 scale = Vector3(1, 1, 1)
-position = Vector3(-1.1, 1.6, 3.2)
+position = Vector3(-1.84, 1.57, 2.58)
 
 [node name="HallMirrorLamp" parent="." instance=ExtResource("e25")]
 rotation = Vector3(0, 0, 0)
 scale = Vector3(1, 1, 1)
-position = Vector3(0.85, 0.95, 3.75)
+position = Vector3(1.49, 0.95, 3.76)
 
 [node name="Note" type="MeshInstance3D" parent="."]
 mesh = SubResource("box_note")
 surface_material_override/0 = SubResource("m_paper")
 rotation = Vector3(0, 0.4, 0)
-position = Vector3(0.78, 0.953, 4.15)
+position = Vector3(1.464, 0.954, 4.21)
 
 [node name="Candle" type="MeshInstance3D" parent="."]
 mesh = SubResource("candle")
 surface_material_override/0 = SubResource("m_candle")
-position = Vector3(0.88, 1.25, 4.7)
+position = Vector3(1.54, 1.25, 4.81)
 
 [node name="Flame" type="MeshInstance3D" parent="."]
 mesh = SubResource("flame")
 surface_material_override/0 = SubResource("m_flame")
-position = Vector3(0.88, 1.35, 4.7)
+position = Vector3(1.54, 1.35, 4.81)
 
 [node name="CandleLight" type="OmniLight3D" parent="."]
 light_color = Color(1, 0.65, 0.3, 1)
 light_energy = 0.6
 omni_range = 4.0
-position = Vector3(0.88, 1.42, 4.7)
+position = Vector3(1.54, 1.42, 4.81)
 
 [node name="HallLamp" type="OmniLight3D" parent="."]
 light_color = Color(1, 0.85, 0.6, 1)
@@ -2281,11 +2281,11 @@ position = Vector3(0.2, 1.3, 0)
 [node name="HallConsole" parent="." instance=ExtResource("e57")]
 rotation = Vector3(0, -1.5708, 0)
 scale = Vector3(1, 1, 1)
-position = Vector3(0.85, 0, 4.4)
+position = Vector3(1.49, 0, 4.4)
 
 [node name="HallConsoleCol" type="StaticBody3D" parent="."]
 rotation = Vector3(0, -1.5708, 0)
-position = Vector3(0.85, 0.475, 4.4)
+position = Vector3(1.49, 0.475, 4.4)
 
 [node name="Shape" type="CollisionShape3D" parent="HallConsoleCol"]
 shape = SubResource("shape_HallConsole")
@@ -2293,7 +2293,7 @@ shape = SubResource("shape_HallConsole")
 [node name="HallCandlestick" parent="." instance=ExtResource("e58")]
 rotation = Vector3(0, 0, 0)
 scale = Vector3(1, 1, 1)
-position = Vector3(0.88, 0.95, 4.7)
+position = Vector3(1.54, 0.95, 4.81)
 
 [node name="WallLamp" parent="." instance=ExtResource("e59")]
 rotation = Vector3(0, -1.5708, 0)

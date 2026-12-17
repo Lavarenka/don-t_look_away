@@ -13,9 +13,9 @@ const ROOMS := {
 	"hall": {
 		"walls": ["Wall1", "FrontDoorWall", "Wall2", "Wall3", "DwHall", "Wall4", "Wall5", "Wall6", "Wall7", "Wall8"],
 		"paper": ["res://textures/wallpaper/wallpaper_hall_albedo.png", "res://textures/wallpaper/wallpaper_hall_normal.png", "res://textures/wallpaper/wallpaper_hall_rough.png"],
-		"room": Vector4(-1.06, 1.06, 0.14, 5.86), "seed": 1.3, "seam": 0.11,
+		"room": Vector4(-1.81, 1.81, 0.14, 5.86), "seed": 1.3, "seam": 0.11,
 		"ceil": ["HallCeil00", "HallCeil01"],
-		"ghosts": [[Vector3(-1.06, 1.55, 5.0), Vector2(0.34, 0.44)], [Vector3(1.06, 1.72, 1.55), Vector2(0.52, 0.38)]],
+		"ghosts": [[Vector3(-1.81, 1.55, 5.0), Vector2(0.34, 0.44)], [Vector3(1.81, 1.72, 1.55), Vector2(0.52, 0.38)]],
 	},
 	"living": {
 		"walls": ["Wall9", "DwLiving", "Wall10", "Wall13", "Wall14", "WindowW", "WindowE", "Wall17", "Wall18"],

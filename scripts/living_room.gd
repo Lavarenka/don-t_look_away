@@ -203,8 +203,9 @@ func _process(delta: float) -> void:
 		for moon in moons:
 			moon.rotation.z = 0.0
 	# Дальние комнаты целиком за закрытой дверью. Восстановить обзор до её открытия.
-	var limit := minf(original_far, 14.0) if weight > 0.0 and not level.door1_open else original_far
-	if cam.far != limit and (last_weight > 0.0 or weight > 0.0):
+	var entrance := in_house and pos.z >= 0.0 and pos.z <= 6.2
+	var limit := minf(original_far, 14.0) if (entrance or weight > 0.0) and not level.door1_open else original_far
+	if cam.far != limit and (last_weight > 0.0 or weight > 0.0 or entrance or cam.far == 14.0):
 		cam.far = limit
 	if weight == last_weight:
 		return

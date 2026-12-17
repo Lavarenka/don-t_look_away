@@ -99,6 +99,7 @@ var end_text: Label
 
 var drone: AudioStreamPlayer
 var amb_layers := {}
+var foyer: Node
 var living_audio: Node
 var tension: Node
 var sfx_cache := {}
@@ -363,6 +364,10 @@ func _ready() -> void:
 	tension = preload("res://scripts/living_tension.gd").new()
 	add_child(tension)
 	tension.setup(self)
+	foyer = preload("res://scripts/foyer.gd").new()
+	foyer.name = "Foyer"
+	add_child(foyer)
+	foyer.setup(self)
 	player.mouse_sens *= SETTINGS.get_sens()
 	SETTINGS.apply_general()
 	_lt("бегущая девочка, настройки")
@@ -751,6 +756,9 @@ func _sfx3d(n: String, pos: Vector3, db := 0.0, pitch := 1.0, force := false) ->
 
 
 func _on_step() -> void:
+	if foyer and player.global_position.z > 0.46 and player.global_position.z < 6.0:
+		foyer.foley.step()
+		return
 	if living_audio.attenuation > 0.5:
 		living_audio.step()
 		return
@@ -1707,15 +1715,15 @@ func _process(delta: float) -> void:
 	# вступление: через пару секунд выбивает свет
 	if not lamp_done and time_now > 2.5:
 		if time_now < 3.4:
-			hall_lamp.light_energy = 1.8 if randf() > 0.4 else 0.0
+			hall_lamp.light_energy = 0.83 if randf() > 0.4 else 0.0
 		else:
 			lamp_done = true
 			hall_lamp.light_energy = 0.0
-			_sfx("bang", -8.0, 0.7)
+			foyer.foley.at("fuse",foyer.foley.FUSE,-7.5)
+			last_loud = time_now
 			_say("LVL_32")
 			_set_objective("LVL_33")
 
-	candle_light.light_energy = 0.6 + sin(time_now * 7.0) * 0.08 + randf() * 0.08
 	if door1_open and not bulb_dead:
 		bulb.light_energy = 0.0 if randf() < 0.05 else 1.0 * randf_range(0.8, 1.0)
 
@@ -1727,7 +1735,7 @@ func _process(delta: float) -> void:
 	exit_glow.emission_energy_multiplier = el.light_energy * 4.0
 
 	# случайные звуки дома
-	if time_now > next_amb and phase != "end" and living_audio.attenuation < 0.5:
+	if time_now > next_amb and phase != "end" and player.global_position.z < 0.0 and living_audio.attenuation < 0.5:
 		next_amb = time_now + randf_range(10.0, 20.0)
 		var r := randf()
 		var p: Vector3 = player.global_position + Vector3(randf_range(-6, 6), 1.5, randf_range(-6, 6))

@@ -233,6 +233,13 @@ void fragment() {
 		paper_rough_v = clamp(paper_rough_v + 0.06 - stain * 0.12, 0.64, 1.0);
 	}
 
+	if (rm.z > 0.0 && rm.w < 6.0) {
+		// В прихожей пропитка потемнела у пола, а солнце выбелило рисунок над панелями.
+		float dye = smoothstep(0.6,1.9,y + n_mid*0.7 - 0.35);
+		float lum = dot(paperc,vec3(0.23,0.66,0.11));
+		paperc = mix(paperc,vec3(lum),0.24) * mix(vec3(0.27,0.42,0.36),vec3(0.57,0.69,0.61),dye);
+		wood *= mix(vec3(0.50,0.56,0.52),vec3(0.81,0.85,0.81),plast);
+	}
 	col = mix(wood, paperc, paper);
 	rough = mix(rough, paper_rough_v, paper);
 	ALBEDO = col;

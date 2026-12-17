@@ -98,6 +98,14 @@ func _snd3d(n: String, p: Vector3, db := 0.0, pitch := 1.0) -> AudioStreamPlayer
 
 
 func _once3d(n: String, p: Vector3, db := 0.0, pitch := 1.0) -> void:
+	if p.z > 0.15 and p.z <= 6.1 and absf(p.x) < 1.94 and L.foyer and n in ["knock","creak","thump","glass"]:
+		var entry: Node = L.foyer.foley
+		match n:
+			"knock": entry.at(L.living_audio.variant("knock",3),p,-7,randf_range(0.91,1.04))
+			"creak": entry.at("plaster" if p.z < 4.0 else "bolt",p,-11)
+			"thump": entry.at("fall",p,-6)
+			"glass": pass # Осколки уже в звуке падения.
+		return
 	if L.living_audio.attenuation > 0.5:
 		var sound: Node = L.living_audio
 		match n:
