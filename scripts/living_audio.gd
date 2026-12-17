@@ -113,9 +113,9 @@ func setup(l: Node) -> void:
 	power = emitter("crt_power", tv, -7, 1.35)
 	show = emitter("show0", tv, -8, 1.65)
 	loops = [
-		emitter("trees", Vector3(-2.76, 1.5, -0.77), -17, 2.6, true),
-		emitter("rain", Vector3(2.74, 1.5, -5.2), -17, 2.5, true),
-		emitter("air", Vector3(0.0, 2.6, -3.0), -23, 4.0, true),
+		emitter("trees", Vector3(-2.76, 1.5, -0.77), -14, 2.6, true),
+		emitter("rain", Vector3(2.74, 1.5, -5.2), -15, 2.5, true),
+		emitter("air", Vector3(0.0, 2.6, -2.2), -19, 4.0, true),
 	]
 	for bed in loops:
 		bed.set_meta("base_db", bed.volume_db)
@@ -138,7 +138,12 @@ func _weight() -> float:
 	var p: Vector3 = level.player.global_position
 	if absf(p.x) > 3.1 or p.y < -0.4 or p.y > 3.0:
 		return 0.0
-	return smoothstep(-6.95, -6.0, p.z) * (1.0 - smoothstep(0.0, 0.95, p.z))
+	# Оба помещения первого этапа используют один микс. Старый дом слышен только дальше.
+	return smoothstep(-6.95, -6.0, p.z) * (1.0 - smoothstep(6.0, 6.95, p.z))
+
+
+func hall_blend() -> float:
+	return smoothstep(-3.0, 3.6, level.player.global_position.z)
 
 
 func _mix(weight: float) -> void:
@@ -355,7 +360,7 @@ func _approach() -> void:
 
 
 func _can_approach(rear: Vector3, origin: Vector3) -> bool:
-	return attenuation >= 0.95 and level.player.cam.global_basis.z.dot(rear) > 0.53 \
+	return attenuation >= 0.95 and level.player.global_position.z < -0.35 and level.player.cam.global_basis.z.dot(rear) > 0.53 \
 		and origin.distance_to(level.player.global_position) < 1.1 and level.quiet_for(2.5) \
 		and level.msg_timer <= 0.0 and not level.note_panel.visible and not level.inv.is_open and focus < 0.05
 
@@ -369,11 +374,13 @@ func _process(delta: float) -> void:
 	var foreground := is_instance_valid(ear_breath) or phone_active
 	var duck: bool = foreground or level.busy or level.haunts.phone_state == "ringing" or level.shade.visible
 	focus = move_toward(focus, 1.0 if duck else 0.0, delta*(5.5 if duck else 1.6))
+	# Кроссфейд только для атмосферы. Хвосты шагов, стуков и телевизор не обрываются.
+	var fade := linear_to_db(maxf(0.001, cos(hall_blend()*PI*0.5)))
 	for bed in loops:
-		bed.volume_db = float(bed.get_meta("base_db")) - 6.0 * focus
+		bed.volume_db = float(bed.get_meta("base_db")) - 6.0 * focus + fade
 	if level.tv_on:
 		_update_tv(delta)
-	if attenuation > 0.9:
+	if attenuation > 0.9 and level.player.global_position.z < -0.35:
 		_house(delta)
 
 

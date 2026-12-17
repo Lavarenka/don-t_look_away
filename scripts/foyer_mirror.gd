@@ -18,13 +18,14 @@ func setup(cam: Camera3D,q: int) -> void:
 	cast_shadow = SHADOW_CASTING_SETTING_OFF
 	layers = 1<<18
 	view = SubViewport.new()
-	view.size = Vector2i(288,584) if q>=4 else Vector2i(160,324)
+	view.size = Vector2i(384,778) if q>=4 else (Vector2i(240,486) if q>=2 else Vector2i(160,324))
 	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	view.positional_shadow_atlas_size = 512 if q >= 4 else 0
 	view.mesh_lod_threshold = 3.5
 	add_child(view)
 	eye = Camera3D.new()
-	eye.cull_mask = 1
+	# Используем анимированное тело из mirror.gd. Призраки чердака и само стекло исключены.
+	eye.cull_mask = 1 | (1 << (preload("res://scripts/mirror.gd").BODY_LAYER - 1))
 	eye.keep_aspect = Camera3D.KEEP_HEIGHT
 	# В отражении исключаем вторую дорогую обработку кадра.
 	var env := Environment.new()
@@ -39,20 +40,22 @@ func setup(cam: Camera3D,q: int) -> void:
 	glass.set_shader_parameter("reflection",view.get_texture())
 	glass.set_shader_parameter("wear",preload("res://textures/pbr/rusty_metal_03_arm_2k.jpg"))
 	material_override = glass
-	interval = 1.0 / (30.0 if q>=4 else 15.0)
+	interval = 1.0 / (40.0 if q>=4 else (25.0 if q>=2 else 15.0))
 
 
 func _process(delta: float) -> void:
 	var p := player_cam.global_position
-	if p.z < 0.0 or p.z > 6.05 or absf(p.x)>1.9 or p.y < 0.0:
+	if not is_visible_in_tree() or p.z < -1.8 or p.z > 6.05 or absf(p.x)>1.9 or p.y < 0.0:
 		return
 	wait -= delta
 	if wait > 0.0 and p.distance_squared_to(last)<0.0225:
 		return
 	var c := global_position
-	if not player_cam.is_position_in_frustum(c) and not player_cam.is_position_in_frustum(c+Vector3.BACK*0.39) \
-			and not player_cam.is_position_in_frustum(c-Vector3.BACK*0.39) and p.distance_to(c)>1.15:
-		return
+	# Отсекаем весь прямоугольник, даже если игрок стоит вплотную спиной к нему.
+	for plane in player_cam.get_frustum():
+		var radius := (absf(plane.normal.z)*SIZE.x + absf(plane.normal.y)*SIZE.y)*0.5
+		if plane.distance_to(c) > radius:
+			return
 	var dist := c.x-p.x
 	if dist < 0.04:
 		return

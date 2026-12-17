@@ -116,10 +116,10 @@ func _lights(q: int) -> void:
 	beam.light_volumetric_fog_energy = 0.69 if film else 0.36
 	beam.light_projector = _pattern()
 	spill = OmniLight3D.new()
-	spill.position = Vector3(-0.33,1.92,4.95)
+	spill.position = Vector3(-0.52,1.82,4.67)
 	spill.omni_range = 4.77
 	spill.light_color = Color(0.42,0.59,0.9)
-	spill.light_energy = 0.57
+	spill.light_energy = 0.84
 	spill.light_specular = 0.37
 	spill.light_volumetric_fog_energy = 0.08
 	add_child(spill)
@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 	var target := clampf(level.hall_lamp.light_energy/0.83,0.0,1.0)
 	power = move_toward(power,target,delta*12.0)
 	lit.light_energy = 0.64*power
-	shade.emission_energy_multiplier = 0.74*power
+	shade.emission_energy_multiplier = 0.84*power
 	lamp.set_shader_parameter("power",power)
 	var flutter := sin(8.3*t+0.68*sin(3.9*t))*0.07+sin(19.8*t)*0.031+sin(2.73*t)*0.045
 	flame.scale = Vector3(0.69,0.96+flutter*1.68,0.7)

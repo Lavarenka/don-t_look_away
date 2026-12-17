@@ -31,6 +31,7 @@ var still := 0.0
 var cooldown := 0.0
 var _lib: AnimationLibrary
 var _frame := 0
+var lens: StandardMaterial3D
 var torch: MeshInstance3D   ## фонарик в руке отражения (в спальне Веры прячется — там в руке свеча)
 var _spill: OmniLight3D      ## подсветка тела игрока для зеркала (только тело, не туман)
 
@@ -179,6 +180,33 @@ func _setup_body() -> void:
 	torch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	torch.position = Vector3(0, 0.18, 0.06)
 	ba.add_child(torch)
+	var bezel := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.bottom_radius = 0.059
+	cone.top_radius = 0.094
+	cone.height = 0.105
+	bezel.mesh = cone
+	bezel.material_override = tm
+	bezel.layers = torch.layers
+	bezel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bezel.position.y = 0.215
+	torch.add_child(bezel)
+	var glass_cap := MeshInstance3D.new()
+	var disk := CylinderMesh.new()
+	disk.bottom_radius = 0.078
+	disk.top_radius = 0.078
+	disk.height = 0.007
+	glass_cap.mesh = disk
+	lens = StandardMaterial3D.new()
+	lens.albedo_color = Color(0.14,0.15,0.16)
+	lens.roughness = 0.18
+	lens.emission_enabled = true
+	lens.emission = Color(0.87,0.94,1.0)
+	glass_cap.material_override = lens
+	glass_cap.layers = torch.layers
+	glass_cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glass_cap.position.y = 0.269
+	torch.add_child(glass_cap)
 
 
 func _process(delta: float) -> void:
@@ -187,6 +215,14 @@ func _process(delta: float) -> void:
 	if body == null:
 		return
 	_animate(delta)
+	# Ось фонаря следует за лучом, а основание остаётся в кисти.
+	if torch.visible:
+		var aim: Vector3 = -L.player.cam.global_basis.z
+		var local_aim := torch.get_parent_node_3d().global_basis.orthonormalized().inverse()*aim
+		torch.basis = Basis(Quaternion(Vector3.UP,local_aim.normalized()))
+		torch.position = local_aim*0.18
+		lens.emission_energy_multiplier = 3.6 if _spill.visible else 0.0
+		_spill.light_energy = 0.24 if L.player.global_position.z > 0.0 else 0.9
 	var active: bool = open and L.phase == "attic" and _in_view()
 	# отражение обновляется через кадр (30 к/с при 60) — на глаз не заметно, а нагрузка вдвое меньше
 	_frame += 1

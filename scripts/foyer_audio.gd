@@ -20,6 +20,7 @@ var audio: Node
 var wire: AudioStreamPlayer3D
 var rain: AudioStreamPlayer3D
 var roof: AudioStreamPlayer3D
+var hush_db := 0.0
 var arcing := false
 var step_time := -5.0
 
@@ -35,9 +36,9 @@ func setup(l: Node) -> void:
 
 func at(key: String,pos: Vector3,db: float,pitch := 1.0,loop := false) -> AudioStreamPlayer3D:
 	var a := AudioStreamPlayer3D.new()
-	a.bus = audio.legacy_bus
+	a.bus = audio.room_bus
 	a.stream = BANK[key] if BANK.has(key) else audio.BANK[key]
-	a.max_distance = 8.4
+	a.max_distance = 12.0 if loop else 9.0
 	a.unit_size = 3.15
 	a.max_db = db+1.0
 	a.volume_db = db
@@ -66,14 +67,11 @@ func mix(power: float) -> void:
 	else:
 		wire.volume_db = -20-23*(1.0-power)
 	var hush := 5.0 if level.note_panel.visible or level.inv.is_open or level.busy else 0.0
-	rain.volume_db = -10.0-hush
-	roof.volume_db = -17.0-hush
-	# Притушить прежние общие петли только со стороны входа.
-	var pos: Vector3 = level.player.global_position
-	var k := smoothstep(-0.3,0.56,pos.z) if pos.z < 6.25 and absf(pos.x)<3.2 and pos.y>=-0.2 else 0.0
-	level.amb_layers.rain_window.volume_db = -13.0-31.0*k
-	level.amb_layers.chimney.volume_db = -15.0-22.0*k
-	level.amb_layers.house_hum.volume_db = -16.0-24.0*k
+	hush_db = move_toward(hush_db,hush,get_process_delta_time()*12.0)
+	# Отдельные источники за дверью продолжают звучать и за порогом.
+	var fade := linear_to_db(maxf(0.001, sin(audio.hall_blend()*PI*0.5)))
+	rain.volume_db = -11.5-hush_db+fade
+	roof.volume_db = -17.0-hush_db+fade
 
 
 func step() -> void:
@@ -82,7 +80,7 @@ func step() -> void:
 	var rug := absf(local.x)<0.84 and absf(local.z)<0.536
 	var run := p.velocity.length()>2.35
 	var sound := AudioStreamPlayer.new()
-	sound.bus = audio.legacy_bus
+	sound.bus = audio.room_bus
 	sound.stream = audio.BANK[audio.variant("pile" if rug else "floor",4)]
 	sound.volume_db = (-8.0 if run else -11.0) - (3.5 if rug else 0.0)
 	sound.pitch_scale = randf_range(0.94,1.05)*(1.07 if run else 1.0)
