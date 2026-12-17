@@ -192,26 +192,79 @@ func _flush() -> void:
 	batches.clear()
 
 
+var chain_mesh: MeshInstance3D
+var door_mount: Node3D
+var last_mount := Transform3D.IDENTITY
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(door_mount) or door_mount.global_transform.is_equal_approx(last_mount):
+		return
+	last_mount = door_mount.global_transform
+	var pin := Vector3(0.226,1.357,0.032)
+	chain_mesh.set_instance_shader_parameter("pin_offset",chain_mesh.to_local(door_mount.to_global(pin))-pin)
+
+
+func _detail(scene: PackedScene) -> Node3D:
+	var node := scene.instantiate() as Node3D
+	add_child(node)
+	node.transform = basis_frame
+	var finishes := ["Oak","Tweed","Brass","Hide","Enamel","China","Link"]
+	for part in node.find_children("*","MeshInstance3D",true,false):
+		for i in part.mesh.get_surface_count():
+			var key: String = part.mesh.surface_get_material(i).resource_name
+			if key == "Link":
+				chain_mesh = part
+			if key == "Print":
+				var plate := StandardMaterial3D.new()
+				plate.albedo_texture = preload("res://models/foyer/plates.png")
+				plate.albedo_color = Color("97856d")
+				plate.roughness = 0.76
+				plate.metallic_specular = 0.12
+				plate.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				part.set_surface_override_material(i,plate)
+				continue
+			if not finishes.has(key):
+				continue
+			if not _mats.has(key):
+				var mat := ShaderMaterial.new()
+				mat.shader = preload("res://shaders/foyer_detail.gdshader")
+				mat.set_shader_parameter("finish",finishes.find(key))
+				mat.set_shader_parameter("grain",preload("res://textures/pbr/wooden_floor_02_diff_2k.jpg"))
+				mat.set_shader_parameter("oxidation",GRAIN)
+				mat.set_shader_parameter("fibre",preload("res://textures/linen_nor.jpg"))
+				_mats[key] = mat
+			part.set_surface_override_material(i,_mats[key])
+	return node
+
+
+# В исходной паре одна туфля стоит на другой. Расставляем каждую на подошву.
+func _shoes(pos: Vector3,k: float,yaw: float) -> void:
+	var pair := preload("res://models/attic/shoes/shoes.gltf").instantiate()
+	var meshes := pair.find_children("*","MeshInstance3D",true,false)
+	var i := 0
+	for shoe in meshes:
+		var side := 1.0 if i == 0 else -1.0
+		var location := pos+Vector3(side*0.071,0.0694*k,i*0.017)
+		var angle := PI+yaw+side*0.085
+		var axes := Basis(Vector3.UP,angle)
+		var mi := MeshInstance3D.new()
+		mi.mesh = shoe.mesh
+		mi.transform = basis_frame*Transform3D(axes.scaled(Vector3.ONE*0.195*k),location)
+		add_child(mi)
+		var mat := mi.get_active_material(0).duplicate() as StandardMaterial3D
+		mat.roughness = 0.78
+		mat.metallic_specular = 0.22
+		mi.material_override = mat
+		i+=1
+	pair.free()
+
+
 func _rack() -> void:
-	for i in 10:
-		_box(Vector3((i-4.5)*0.145,1.197,0.023),Vector3(0.133,1.62,0.052),honey if i%3 else dark)
-	_box(Vector3(0,2.045,0.17),Vector3(1.6,0.066,0.43),dark)
-	_box(Vector3(0,2.03,0.39),Vector3(1.62,0.014,0.018),bronze)
-	for i in [-2,-1,0,1,2]:
-		var c := Vector3(i*0.303,1.88,0.062)
-		_ball(c,Vector3(0.035,0.054,0.011),bronze)
-		_rod(c,c+Vector3(0,-0.058,0.096),0.011,bronze)
-		_rod(c+Vector3(0,-0.058,0.096),c+Vector3(0,0.021,0.133),0.012,bronze)
-		_ball(c+Vector3(0,0.021,0.133),Vector3.ONE*0.019,bronze)
-	for y in [0.12,0.405]:
-		_box(Vector3(0,y,0.205),Vector3(1.51,0.046,0.41),honey)
-		_box(Vector3(0,y-0.028,0.382),Vector3(1.46,0.027,0.031),dark)
-	for i in [-1,1]:
-		_box(Vector3(i*0.69,0.2,0.206),Vector3(0.05,0.4,0.373),dark)
-		_rod(Vector3(i*0.62,1.79,0.04),Vector3(i*0.62,2.02,0.31),0.018,iron)
-	_solid(Vector3(0,0.87,0.203),Vector3(1.48,1.74,0.4))
-	_model(preload("res://models/attic/shoes/shoes.gltf"),Vector3(-0.43,0.004,0.586),0.31,0.54)
-	_model(preload("res://models/attic/shoes/shoes.gltf"),Vector3(0.31,0.144,0.25),-0.28,0.65)
+	_detail(preload("res://models/foyer/wardrobe.glb"))
+	_solid(Vector3(0,0.87,0.212),Vector3(1.53,1.74,0.444))
+	_shoes(Vector3(-0.402,0.0005,0.617),0.89,-0.21)
+	_shoes(Vector3(0.28,0.134,0.275),0.8,0.125)
 	# Фетровая шляпа и старая дорожная коробка на антресоли.
 	_ball(Vector3(-0.36,2.097,0.198),Vector3(0.202,0.018,0.173),iron)
 	_rod(Vector3(-0.36,2.09,0.2),Vector3(-0.36,2.214,0.2),0.134,iron,0.112)
@@ -228,119 +281,6 @@ func _rack() -> void:
 		_box(Vector3(0.29+i*0.054,2.216,0.345),Vector3(0.019,0.029,0.017),bronze)
 		_rod(Vector3(0.29+i*0.054,2.216,0.347),Vector3(0.29+i*0.043,2.181,0.369),0.007,dark)
 	_rod(Vector3(0.247,2.181,0.369),Vector3(0.333,2.181,0.369),0.01,dark)
-	_coat(-0.3,1.31,0.475,Color("28262a"))
-	_coat(0.306,0.91,0.357,Color("6c2920"))
-
-
-# Драпировка по сечениям. Лацканы, карманы, швы и пуговицы следуют
-# за тем же рельефом, что и ткань, даже на коротком пальто.
-var cloth: SurfaceTool
-var sewn := 0
-var origin_x: float
-var drop: float
-var span: float
-
-
-func _front(a: float,t: float) -> Vector3:
-	var shoulder := smoothstep(0.012,0.145,t)
-	var flare := smoothstep(0.35,0.99,t)
-	var w := span*(0.166+0.263*shoulder-0.057*smoothstep(0.2,0.43,t)+0.114*flare)
-	var pleat := 0.011*sin(8*a+t*2.1)+0.006*sin(13*a-3*t)+0.003*sin(19*a+sin(t*7))
-	var f := smoothstep(0.02,0.28,t)
-	var x := origin_x+0.019*sin(t*4.7)*signf(origin_x)+sin(a)*(w+pleat*f)
-	var y := 1.839-drop*t+0.011*sin(4*a+origin_x)*flare
-	var hollow := exp(-absf(sin(a))*8.0)*maxf(0.0,cos(a))
-	var z := 0.201+0.015*sin(PI*t)+cos(a)*(0.064+0.052*shoulder+pleat*f)
-	z -= hollow*(0.044*(1.0-shoulder)+0.019*flare)
-	return Vector3(x,y,z)
-
-
-func _sleeve(a: float,t: float,side: float) -> Vector3:
-	var bend := sin(t*PI)
-	var crumple := (0.003*sin(28*t+3*cos(a))+0.005*cos(40*t+2*sin(a)))*bend
-	var r := span*(0.166-0.055*t)*smoothstep(-0.02,0.12,t)+crumple
-	var x := origin_x+side*span*(0.312+0.19*smoothstep(0.0,0.36,t)+0.019*bend-0.072*t*t)
-	var y := 1.778-drop*0.596*t
-	var z := 0.214+0.151*t+0.013*side*bend
-	return Vector3(x+r*sin(a),y+0.013*cos(a+side)*t,z+r*(1.08*cos(a)+0.04*sin(5*a)))
-
-
-func _patch(cols: int,rows: int,point: Callable,tone: float) -> void:
-	cloth.set_color(Color(tone,tone,tone))
-	for j in rows+1:
-		for i in cols+1:
-			var u := float(i)/cols
-			var v := float(j)/rows
-			cloth.set_uv(Vector2(u,v))
-			cloth.add_vertex(point.call(u,v))
-			if j and i:
-				var k := sewn+j*(cols+1)+i
-				for idx in [k-cols-2,k-cols-1,k,k-cols-2,k,k-1]:
-					cloth.add_index(idx)
-	sewn += (cols+1)*(rows+1)
-
-
-func _coat(x: float, length: float, width: float, color: Color) -> void:
-	origin_x = x
-	drop = length
-	span = width
-	var wool := _mat(color)
-	wool.roughness_texture = null
-	wool.roughness = 0.96
-	wool.metallic_specular = 0.19
-	wool.vertex_color_use_as_albedo = true
-	wool.cull_mode = BaseMaterial3D.CULL_DISABLED
-	wool.rim_enabled = true
-	wool.rim = 0.09
-	wool.albedo_texture = preload("res://textures/linen_diff.jpg")
-	wool.albedo_color = color.lightened(0.166 if x<0 else 0.132)
-	wool.normal_enabled = true
-	wool.normal_texture = preload("res://textures/pbr/rusty_metal_03_nor_gl_2k.jpg")
-	wool.normal_scale = 0.32
-	wool.uv1_scale = Vector3.ONE*3.8
-	cloth = SurfaceTool.new()
-	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
-	cloth.set_material(wool)
-	sewn = 0
-	_patch(64,32,func(u,v): return _front(TAU*u,v),0.76)
-	# Запах, затемнённый край и подшивка.
-	_patch(6,32,func(u,v): return _front(-0.13+u*0.34,v)+Vector3.BACK*(0.004+0.005*sin(u*PI)),1.0)
-	_patch(2,32,func(u,v): return _front(0.21+u*0.036,v)+Vector3.BACK*0.003,0.22)
-	_patch(64,2,func(u,v): return _front(TAU*u,0.977+0.023*v)+Vector3(sin(TAU*u),0,cos(TAU*u))*0.002,0.57)
-	for j in 4:
-		var at := _front(0.057,0.34+0.111*j)+Vector3.BACK*0.01
-		_ball(at,Vector3(0.016,0.016,0.005),iron)
-		_ball(at+Vector3.BACK*0.004,Vector3(0.009,0.009,0.003),bronze)
-	for side in [-1.0,1.0]:
-		_patch(24,30,func(u,v): return _sleeve(TAU*u,v,side),0.88)
-		_patch(24,4,func(u,v):
-			var a: float = TAU*u
-			return _sleeve(a,0.9+v*0.1,side)+Vector3(sin(a),0,cos(a))*0.005,0.59)
-		_patch(24,3,func(u,v):
-			var a: float = TAU*u
-			return _sleeve(a,1.0-v*0.09,side)-Vector3(sin(a),0,cos(a))*0.006,0.14)
-		# Пара наклонных клапанов карманов.
-		_patch(10,4,func(u,v):
-			var dir: float = u if side>0 else 1.0-u
-			return _front(side*(0.32+dir*0.69),0.574-0.054*dir+v*0.047)+Vector3.BACK*(0.005+0.01*v),1.0)
-		# Отложной воротник и два отворота с уступом.
-		_patch(12,6,func(u,v):
-			var f: float = u if side>0 else 1.0-u
-			var a: float = side*(0.03+f*(0.93-0.24*v))
-			return _front(a,v*0.117)+Vector3(0,0.028*(1.0-v),0.016+0.048*sin(v*PI)+0.028*v),1.0)
-		_patch(8,16,func(u,v):
-			var f: float = u if side>0 else 1.0-u
-			var a: float = side*(0.02+f*(0.79-0.74*v))
-			return _front(a,0.088+v*0.235+0.036*f*(1.0-v))+Vector3.BACK*(0.012+0.022*(1.0-v)+0.012*sin(f*PI)),0.99)
-		_rod(Vector3(x,1.848,0.178),Vector3(x+side*width*0.38,1.726,0.178),0.012,honey)
-	_rod(Vector3(x,1.827,0.177),Vector3(x,1.882,0.177),0.005,bronze)
-	cloth.generate_normals()
-	cloth.generate_tangents()
-	var mi := MeshInstance3D.new()
-	mi.mesh = cloth.commit()
-	mi.transform = basis_frame
-	add_child(mi)
-	cloth = null
 
 
 func _entry() -> void:
@@ -364,92 +304,11 @@ func _entry() -> void:
 				_rod(Vector3(x,2.177+0.174*h,0.055),Vector3(x+0.096*side,2.177,0.055),0.006,iron)
 		_ball(Vector3(x,2.177,0.057),Vector3(0.021,0.021,0.008),bronze)
 	_box(Vector3(0,0.009,0.022),Vector3(0.92,0.018,0.181),honey)
-	# Глазок с ободком и провисающая цепочка.
-	_rod(Vector3(0,1.538,-0.102),Vector3(0,1.538,0.004),0.022,bronze)
-	_rod(Vector3(0,1.538,0.004),Vector3(0,1.538,0.007),0.012,iron)
-	_box(Vector3(0.292,1.36,-0.025),Vector3(0.168,0.042,0.104),bronze)
-	for k in [-1,1]:
-		_screw(Vector3(0.292+k*0.077,1.36,0.028),0.005)
-		_screw(Vector3(0.49,1.36+0.029*k,0.096),0.006)
-	_rod(Vector3(0.25,1.36,0.032),Vector3(0.25,1.36,0.045),0.008,iron)
-	_ball(Vector3(0.25,1.36,0.045),Vector3.ONE*0.009,bronze)
-	_box(Vector3(0.292,1.36,0.029),Vector3(0.14,0.014,0.008),iron)
-	_box(Vector3(0.49,1.36,0.08),Vector3(0.04,0.078,0.032),bronze)
-	for i in 20:
-		var t := i/19.0
-		var link := TorusMesh.new()
-		link.rings = 12
-		link.ring_segments = 6
-		link.outer_radius = 0.0106
-		link.inner_radius = 0.0063
-		var a := atan2(0.37*(2.0*t-1.0),0.237)
-		var rot := Basis(Vector3.BACK,a)*Basis(Vector3.RIGHT,PI/2 if i%2==0 else 0.28)
-		var origin := Vector3(0.25+0.237*t,1.364-0.37*t*(1.0-t),0.042+t*0.055)
-		_part(link,Transform3D(rot.scaled_local(Vector3(1.39,1,1)),origin),_mat(bronze))
-	# Старый щиток с эмалевой крышкой и тумблером. Пока часть обстановки.
-	_panel()
-
-
-func _screw(pos: Vector3,r: float) -> void:
-	_ball(pos,Vector3(r,r,r*0.53),bronze)
-	_box(pos+Vector3.BACK*r*0.49,Vector3(r*1.7,r*0.24,0.0009),iron,sin(pos.y*47.0+pos.x*5.0))
-
-
-func _panel() -> void:
-	var fuse := Vector3(1.09,1.617,0.078)
-	_box(fuse,Vector3(0.4,0.555,0.16),green)
-	_rim(fuse+Vector3.BACK*0.084,0.354,0.507,0.019,0.022,iron)
-	_box(fuse+Vector3(0,0.081,0.087),Vector3(0.21,0.133,0.015),iron)
-	_box(fuse+Vector3(0,0.081,0.097),Vector3(0.166,0.09,0.015),Color("9c906a"))
-	_rim(fuse+Vector3(0,0.081,0.104),0.165,0.089,0.006,0.013,bronze)
-	_rim(fuse+Vector3(0,0.081,0.098),0.182,0.107,0.008,0.012,iron)
-	for k in [-1,1]:
-		var hinge := fuse+Vector3(-0.189,0.146*k,0.096)
-		_rod(hinge-Vector3.UP*0.043,hinge+Vector3.UP*0.043,0.012,iron)
-		_rod(hinge-Vector3.UP*0.016,hinge+Vector3.UP*0.016,0.013,bronze)
-		# Фарфоровые пробки, ребристые головки и тёмные смотровые окна.
-		var cap := fuse+Vector3(k*0.052-0.035,-0.044,0.082)
-		var ivory := Color("9a8a71")
-		_rod(cap,cap+Vector3.BACK*0.021,0.051,iron,0.046)
-		_rod(cap+Vector3.BACK*0.019,cap+Vector3.BACK*0.028,0.043,bronze)
-		_rod(cap+Vector3.BACK*0.028,cap+Vector3.BACK*0.067,0.039,ivory,0.035)
-		for i in 16:
-			var a := TAU*i/16
-			var rib := Vector3(sin(a),cos(a),0)
-			_rod(cap+rib*0.036+Vector3.BACK*0.032,cap+rib*0.033+Vector3.BACK*0.063,0.004,ivory)
-		_rod(cap+Vector3.BACK*0.067,cap+Vector3.BACK*0.07,0.013,iron)
-		_ball(cap+Vector3.BACK*0.071,Vector3(0.009,0.009,0.003),Color("59271e"))
-	# Рычажок в утопленном гнезде.
-	var switch := fuse+Vector3(0.103,-0.044,0.089)
-	_box(switch,Vector3(0.052,0.079,0.019),iron)
-	_rim(switch+Vector3.BACK*0.011,0.042,0.071,0.005,0.008,bronze)
-	_rod(switch,switch+Vector3(0,-0.019,0.039),0.009,bronze)
-	_rod(switch+Vector3(0,-0.016,0.036),switch+Vector3(0,-0.031,0.056),0.013,iron,0.016)
-	# Потускневшая шкала под стеклом и винты на крышке.
-	var dial := fuse+Vector3(0,0.052,0.106)
-	# Эмблема измерительного прибора, нанесённая на шкалу.
-	var v_mark := dial+Vector3(0,0.014,0)
-	for side in [-1,1]:
-		_rod(v_mark,v_mark+Vector3(0.005*side,0.011,0),0.001,iron)
-	for i in 17:
-		var a := lerpf(-1.13,1.13,i/16.0)
-		var dir := Vector3(sin(a),cos(a),0)
-		_rod(dial+dir*0.067,dial+dir*(0.055 if i%4==0 else 0.062),0.001,iron)
-	_rod(dial,dial+Vector3(-0.047,0.033,0.001),0.0021,dark)
-	_ball(dial,Vector3.ONE*0.005,bronze)
-	for x in [-0.155,0.155]:
-		for y in [-0.221,0.221]:
-			_screw(fuse+Vector3(x,y,0.082),0.008)
-	for i in 5:
-		var vent := fuse+Vector3(0,-0.123-i*0.02,0.082)
-		_box(vent,Vector3(0.222,0.008,0.014),iron)
-		_box(vent+Vector3(0,0.005,0.006),Vector3(0.227,0.006,0.018),green)
-	_rod(fuse+Vector3(0.135,0,0.09),fuse+Vector3(0.135,0,0.117),0.019,bronze)
-	for k in [1.02,1.115]:
-		for y in [1.919,2.192,2.68]:
-			_rod(Vector3(k,y-0.016,0.028),Vector3(k,y+0.016,0.028),0.016,bronze)
-			_box(Vector3(k,y,0.012),Vector3(0.048,0.021,0.025),iron)
-		_rod(Vector3(k,1.845,0.028),Vector3(k,2.77,0.028),0.011,iron)
+	_detail(preload("res://models/foyer/fittings.glb"))
+	door_mount = _detail(preload("res://models/foyer/door_mounts.glb"))
+	var door: Node3D = get_parent().level.get_node("FrontDoorWall/small_door")
+	door_mount.reparent(door,true)
+	last_mount = door_mount.global_transform
 
 
 func _pendant() -> void:
@@ -469,11 +328,17 @@ func _pendant() -> void:
 	shade.emission_texture = shade.albedo_texture
 	shade.uv1_scale = Vector3(3,1,1)
 	# Плиссированный абажур с нижним фигурным кантом.
-	cloth = SurfaceTool.new()
+	var cloth := SurfaceTool.new()
 	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
 	cloth.set_material(shade)
-	sewn = 0
-	_patch(128,10,func(u,v): return _shade_point(TAU*u,v),1.0)
+	for j in 11:
+		for i in 129:
+			cloth.set_uv(Vector2(i/128.0,j/10.0))
+			cloth.add_vertex(_shade_point(TAU*i/128.0,j/10.0))
+			if i and j:
+				var k := j*129+i
+				for idx in [k-130,k-129,k,k-130,k,k-1]:
+					cloth.add_index(idx)
 	cloth.generate_normals()
 	var fabric := MeshInstance3D.new()
 	fabric.mesh = cloth.commit()

@@ -6,6 +6,12 @@
 !/CREDITS.txt
 !/README.md
 !/ROOM_TV.md
+!/tools/foyer_assets.py
+!/tools/foyer_plates.py
+!/models/foyer/plates.png
+!/models/foyer/plates.png.import
+!/models/foyer/*.glb
+!/models/foyer/*.glb.import
 !/scripts/foyer*.gd
 !/scripts/foyer*.gd.uid
 !/shaders/foyer*.gdshader
