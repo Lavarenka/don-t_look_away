@@ -45,7 +45,7 @@ const PROPS := {
 ## как повернуть предмет к камере (ключи и крюк лежат плашмя — поднимаем кольцом к игроку)
 const POSE := {"key": Vector3(PI / 2, 0, 0.35), "bedkey": Vector3(PI / 2, 0, 0.35), "attic_key": Vector3(PI / 2, 0, 0.35), "hook": Vector3(PI / 2, 0, 0.55), "matches": Vector3(1.05, -0.5, 0), "mb_key": Vector3(0, 0, 0.4), "shard": Vector3(PI / 2 - 0.25, 0, 0.5)}
 ## текст записки → её заголовок в инвентаре
-const NOTE_TITLES := {"LVL_01": "INV_N_GRANDMA", "LVL_02": "INV_N_CABINET", "NUR_11": "INV_N_ANYA",
+const NOTE_TITLES := {"FP_NOTE": "INV_N_GRANDMA", "FP_CAB": "INV_N_CABINET", "FP_SLIP": "FP_ORDER", "NUR_11": "INV_N_ANYA",
 	"LVL_13": "INV_N_PHOTO75", "LVL_14": "INV_N_PHOTO76", "LVL_15": "INV_N_PHOTO77", "LVL_52": "INV_N_PHOTO79", "VL_NOTE": "INV_N_VERA"}
 ## записки-фотографии: сам снимок показывается под текстом
 const NOTE_IMAGES := {"LVL_52": "res://textures/attic_photo.png"}
@@ -406,11 +406,17 @@ func _show_items() -> void:
 		_row.add_child(box)
 
 
+func _exit_tree() -> void:
+	for model in _models.values():
+		model.free()
+	_models.clear()
+
+
 ## Копия модели предмета, отцентрованная и подогнанная под шар радиуса 1.
 func _fitted(id: String) -> Node3D:
-	var m: Node3D = (_models[id] if _models.has(id) else _build_model(id)).duplicate()
 	if not _models.has(id):
-		_models[id] = m.duplicate()
+		_models[id] = _build_model(id)
+	var m: Node3D = _models[id].duplicate()
 	m.transform = Transform3D.IDENTITY
 	_show_all(m)
 	var pose := Node3D.new()

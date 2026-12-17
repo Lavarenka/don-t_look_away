@@ -65,7 +65,7 @@ func _surfaces() -> void:
 	script.outline_size = 0
 	script.modulate = Color("302421")
 	script.shaded = true
-	script.text = tr("LVL_01").replace("\\n","\n").replace("\n\n","\n")
+	script.text = tr("FP_NOTE").replace("\\n","\n").replace("\n\n","\n")
 	script.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	script.width = 984
 	script.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -25,7 +25,7 @@ func setup(cam: Camera3D,q: int) -> void:
 	add_child(view)
 	eye = Camera3D.new()
 	# Используем анимированное тело из mirror.gd. Призраки чердака и само стекло исключены.
-	eye.cull_mask = 1 | (1 << (preload("res://scripts/mirror.gd").BODY_LAYER - 1))
+	eye.cull_mask = 1 | (1<<17) | (1 << (preload("res://scripts/mirror.gd").BODY_LAYER - 1))
 	eye.keep_aspect = Camera3D.KEEP_HEIGHT
 	# В отражении исключаем вторую дорогую обработку кадра.
 	var env := Environment.new()

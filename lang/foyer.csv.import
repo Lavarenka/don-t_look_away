@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dprr5g85e3ba5"
+
+[deps]
+
+files=["res://lang/foyer.en.translation", "res://lang/foyer.ru.translation"]
+
+source_file="res://lang/foyer.csv"
+dest_files=["res://lang/foyer.en.translation", "res://lang/foyer.ru.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

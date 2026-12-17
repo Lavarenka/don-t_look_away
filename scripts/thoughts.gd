@@ -164,7 +164,7 @@ func _poll() -> void:
 		if L.note_panel.visible:
 			_note_text = L.note_label.text
 		elif _note_text != "":
-			if _note_text == tr("LVL_01"):
+			if _note_text == tr("FP_NOTE"):
 				think("MT_NOTE1", 0.6)
 			_note_text = ""
 	var hd = L.haunts.get("done") if L.get("haunts") else null

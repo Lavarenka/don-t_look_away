@@ -12,6 +12,11 @@
 !/models/foyer/plates.png.import
 !/models/foyer/*.glb
 !/models/foyer/*.glb.import
+!/lang/foyer.csv
+!/lang/foyer.csv.import
+!/lang/foyer.*.translation
+!/textures/foyer_*.jpg
+!/textures/foyer_*.jpg.import
 !/scripts/foyer*.gd
 !/scripts/foyer*.gd.uid
 !/shaders/foyer*.gdshader

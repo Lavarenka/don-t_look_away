@@ -100,6 +100,7 @@ var end_text: Label
 var drone: AudioStreamPlayer
 var amb_layers := {}
 var foyer: Node
+var memories: Node
 var living_audio: Node
 var tension: Node
 var sfx_cache := {}
@@ -113,16 +114,16 @@ const LIVING_ROOM_V2 := true  # false — исходные модели, све�
 const LOUD := ["scream", "scream_mask", "scream_cabinet", "cabinet_riser", "cabinet_final", "sting", "bang", "whisper_harsh", "girl_appear", "phone_call", "gurgle", "pipes", "heartbeat", "far_moan", "far_whisper", "far_scream"]
 var tv_mat: ShaderMaterial
 
-const NOTE_TEXT := "LVL_01"
-const NOTE2_TEXT := "LVL_02"
+const NOTE_TEXT := "FP_NOTE"
+const NOTE2_TEXT := "FP_CAB"
 
 var targets := []
 const HINTS := {
 	"note": "LVL_03",
 	"note2": "LVL_03",
 	"photo1": "LVL_04",
-	"photo2": "LVL_04",
-	"photo3": "LVL_04",
+	"photo2": "FP_HIDE",
+	"photo3": "FP_HIDE",
 	"tv": "LVL_05",
 	"tv_off": "LVL_06",
 	"servant": "LVL_07",
@@ -285,9 +286,9 @@ func _ready() -> void:
 	targets = [
 		{"id": "note", "pos": $Note.global_position, "th": 0.4, "dist": 2.2},
 		{"id": "note2", "pos": $Note2.global_position, "th": 0.35, "dist": 2.0},
-		{"id": "photo1", "pos": $Photo1.global_position, "th": 0.35, "dist": 2.2},
-		{"id": "photo2", "pos": $Photo2.global_position, "th": 0.35, "dist": 2.2},
-		{"id": "photo3", "pos": $Photo3.global_position, "th": 0.35, "dist": 2.2},
+		{"id": "photo1", "pos": Vector3(1.742,1.64,2.96), "th": 0.27, "dist": 2.2},
+		{"id": "photo2", "pos": $Photo2.global_position, "th": 0.29, "dist": 2.2},
+		{"id": "photo3", "pos": $Photo3.global_position, "th": 0.29, "dist": 2.6},
 		{"id": "tv", "pos": tv_screen.global_position, "th": 0.3, "dist": 2.6},
 		{"id": "tv_off", "pos": $TV/PowerButton.global_position, "th": 0.25, "dist": 2.6},
 		{"id": "servant", "pos": $Servant.global_position + Vector3(0, 1.0, 0), "th": 0.45, "dist": 2.2},
@@ -368,6 +369,9 @@ func _ready() -> void:
 	foyer.name = "Foyer"
 	add_child(foyer)
 	foyer.setup(self)
+	memories = preload("res://scripts/foyer_case.gd").new()
+	add_child(memories)
+	memories.setup(self)
 	player.mouse_sens *= SETTINGS.get_sens()
 	SETTINGS.apply_general()
 	_lt("бегущая девочка, настройки")
@@ -781,6 +785,9 @@ func _target() -> String:
 			continue
 		var a: float = fwd.angle_to(d)
 		if a < t.th and a < best_a:
+			if memories and (t.id.begins_with("photo") or t.id.begins_with("fp_") or t.id=="h_clock"):
+				if not memories.can_reach(t.id,t.pos):
+					continue
 			best_a = a
 			best = t.id
 	return best
@@ -827,14 +834,8 @@ func _interact() -> void:
 			_show_note(NOTE_TEXT)
 		"note2":
 			_show_note(NOTE2_TEXT)
-		"photo1", "photo2", "photo3":
-			living_audio.paper()
-			# фото с подписью на обороте — и в инвентарь, во вкладку записок
-			var n := int(t.right(1)) - 1
-			var key := "LVL_%d" % (13 + n)
-			var txt: String = tr(key) % CHANNEL_CODE[n]
-			_say(txt, 5.0)
-			inv.add_note(key, txt)
+		"photo1", "photo2", "photo3", "fp_gram", "fp_glass":
+			memories.open(t)
 		"tv":
 			_tv_next()
 		"tv_off":
@@ -849,8 +850,8 @@ func _interact() -> void:
 			_sfx("pickup", -6.0)
 			_say("LVL_17")
 			hallp.got_shard()
-			_set_objective("LVL_18")
 			phase = "door"
+			memories.refresh()
 		"door1":
 			if not has_key:
 				_sfx("knock", -10.0)
@@ -1236,12 +1237,16 @@ func _tv_next() -> void:
 		living_audio.tune(channel)
 	dwell = 0.0
 	dwell_done = false
+	memories.on_switch()
 	tv_label.text = str(channel)
 
 
 func _tv_power(on: bool) -> void:
 	if not on and phase == "hall":
 		tension.cancel()
+	dwell = 0.0
+	dwell_done = false
+	memories.on_switch()
 	living_audio.switch(on)
 	tv_on = on
 	tv_label.visible = on
@@ -1250,7 +1255,9 @@ func _tv_power(on: bool) -> void:
 	if on:
 		if phase == "intro":
 			phase = "hall"
-			_set_objective("LVL_22")
+			memories.refresh()
+			if not memories.ready_for_tv():
+				_say("FP_BEFORE",3.5)
 	else:
 		_tv_set_show(-1)
 		_tv_pic(Color(0.02, 0.02, 0.025))
@@ -1271,8 +1278,15 @@ func _tv_img(tex: Texture2D) -> void:
 func _update_tv(delta: float) -> void:
 	if not tv_on or tv_scare:
 		return
-	dwell += delta
-	if dwell < 1.5:
+	if dwell_done and dwell < memories.SHOW_TIME:
+		# Краткая помеха после ошибки должна закончиться даже на принятом канале.
+		dwell += delta
+	elif not dwell_done and not (busy or player.frozen or note_panel.visible or inv.is_open):
+		if memories.watching():
+			dwell += delta
+		else:
+			dwell = 0.0
+	if dwell < memories.SHOW_TIME:
 		_tv_set_show(-1)
 		var g := randf_range(0.25, 0.7)
 		_tv_pic(Color(g, g, g * 1.05), 1.0)
@@ -1292,7 +1306,10 @@ func _update_tv(delta: float) -> void:
 	if dwell_done or busy or player.frozen or note_panel.visible or inv.is_open:
 		return
 	dwell_done = true
-	if code_progress >= CHANNEL_CODE.size():   # загадка уже решена — каналы можно листать просто так
+	if code_progress >= CHANNEL_CODE.size():
+		return
+	if not memories.ready_for_tv():
+		memories.received(tr("FP_BEFORE"))
 		return
 	if channel == CHANNEL_CODE[code_progress]:
 		# его передача (по порядку лет на фото): пустое кресло поворачивается к экрану
@@ -1300,22 +1317,17 @@ func _update_tv(delta: float) -> void:
 		code_progress = tv_found.size()
 		living_audio.at("latch", $Servant.global_position + Vector3.UP, -7, 0.94 + 0.05*code_progress)
 		hallp.tv_found(code_progress)
+		memories.received(tr("FP_ONAIR")%code_progress)
+		memories.refresh()
 		if code_progress >= CHANNEL_CODE.size():
 			_solve_tv()
 		else:
 			tension.on_channel(code_progress)
-	elif channel in CHANNEL_CODE and code_progress > 0 and not tv_found.has(channel):
-		# его канал, но не по порядку — кресло со скрипом отворачивается обратно
-		tv_found.clear()
-		code_progress = 0
-		hallp.tv_reset()
-		tension.on_channel(0)
-	elif not channel in CHANNEL_CODE:
-		if code_progress > 0:
-			tv_found.clear()
-			code_progress = 0
-			hallp.tv_reset()
-			tension.on_channel(0)
+	elif channel in tv_found:
+		memories.received(tr("FP_KEEP"))
+	else:
+		# Шум или чужая передача могут напугать, но принятые передачи сохраняются.
+		memories.received(tr("FP_LATER" if channel in CHANNEL_CODE else "FP_OFFAIR"))
 		hallp.tv_mistake()
 
 
@@ -1722,7 +1734,7 @@ func _process(delta: float) -> void:
 			foyer.foley.at("fuse",foyer.foley.FUSE,-7.5)
 			last_loud = time_now
 			_say("LVL_32")
-			_set_objective("LVL_33")
+			memories.refresh()
 
 	if door1_open and not bulb_dead:
 		bulb.light_energy = 0.0 if randf() < 0.05 else 1.0 * randf_range(0.8, 1.0)
@@ -1846,6 +1858,9 @@ func _cheat_corridor() -> void:
 	key_node.visible = false
 	has_key = true
 	hallp.got_shard(false)
+	# Старт с контрольной точки пропускает поиск времени и спичек в первой главе.
+	hallp.clock_open = true
+	inv.add("matches",null,false)
 	door1_open = true
 	door1.rotation.y = 1.6
 	servant_door.rotation.y = 1.7

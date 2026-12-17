@@ -1,0 +1,48 @@
+keys,en,ru
+FP_NOTE,"Misha, the papers are in the cabinet. The Guest still watches his three shows. Only then will he let you have the key.\n\nI hid the channels on the backs of three photos. Mine is beside the entryway mirror. Look behind the frames in the living room for the other two.\n\nFind his record. I put the order under it.\n\nDon't be afraid of them, they only watch.\n\nGrandma","Миша, документы в серванте. Гость до сих пор смотрит свои три передачи. Только после этого он отдаст ключ.\n\nКаналы я записала на обороте трёх снимков. Мой висит у зеркала в прихожей. Ещё два спрятаны за рамками в зале.\n\nНайди его пластинку. Под ней я оставила порядок передач.\n\nНе бойся их, они только смотрят.\n\nБабушка"
+FP_CAB,"I lied about the papers, Misha. I burned them. If I'd asked you to come for me, would you have come?\n\nTake the key and the shard. I hid the matches in the clock. Set it to the time in the last photograph.\n\nIn the hallway, look through the glass. Light the candles in the order we left you. Don't turn your back on the flames.","Я соврала про документы, Миша. Сожгла их. Если бы я просто попросила тебя приехать ко мне, ты бы приехал?\n\nВозьми ключ и осколок. Спички я спрятала в часах. Выставь время с последнего снимка.\n\nВ коридоре посмотри через стекло. Зажги свечи в том порядке, в каком мы ушли. Не поворачивайся спиной к огню."
+FP_FIRST,Check the photograph beside the entryway mirror,Осмотри снимок у зеркала в прихожей
+FP_SECOND,"Check the frame just inside the living room, to the right of the doorway","Зайди в зал и осмотри рамку справа от входа, на стене с проёмом"
+FP_THIRD,Look behind the frame above the gramophone,Проверь рамку над граммофоном
+FP_GRAM,Find the record from the 1976 photo on the gramophone,Найди на граммофоне пластинку со снимка 1976 года
+FP_MATCH,Set the living room clock to the time in the 1977 photo,Выставь на часах в зале время со снимка 1977 года
+FP_PLAY,Tune the TV in the order on the slip   ·   %d / 3,Настрой телевизор по записке из граммофона   ·   %d / 3
+FP_LOOK,E — examine the gramophone,E — осмотреть граммофон
+FP_WIND,E — set the hands,E — перевести стрелки
+FP_REFLECT,E — look into the mirror,E — вглядеться в зеркало
+FP_MIRROR,Someone is breathing on the other side of the glass.,С той стороны стекла кто-то дышит.
+FP_FRONT,E   Turn over      ·      Esc   Put back,E   Перевернуть      ·      Esc   Положить
+FP_BACK,E   Put back      ·      A / D   Turn over      ·      Tab   Journal,E   Положить      ·      A / D   Перевернуть      ·      Tab   Журнал
+FP_SAVED,Saved in the journal,Записано в журнал
+FP_PRINT,Photograph,Фотография
+FP_MARK0,The sun,Солнце
+FP_MARK1,The crescent,Месяц
+FP_MARK2,The star,Звезда
+FP_0,My first night in this house.\nPyotr brought a television.\n\nChannel %d,Моя первая ночь в этом доме.\nПётр привёз телевизор.\n\nКанал %d
+FP_1,He always played the same record.\nLook for the mark on the sleeve.\n\nChannel %d,Он всегда ставил одну пластинку.\nИщи знак с конверта.\n\nКанал %d
+FP_2,The clock stopped when he left.\nSet it back to find the matches.\n\nChannel %d,"Когда он ушёл, часы встали.\nВерни это время и найдёшь спички.\n\nКанал %d"
+FP_RECORDS,The Guest’s records,Пластинки Гостя
+FP_CHOOSE,A / D   Select      ·      E   Lift record      ·      Esc   Leave,A / D   Выбрать      ·      E   Поднять пластинку      ·      Esc   Отойти
+FP_WRONG,Nothing here. Check the mark on the sleeve.,Здесь пусто. Сверь знак на конверте.
+FP_WAIT,There was a photo of this gramophone. Check the frame by the doorway.,Где-то был снимок граммофона. Надо заглянуть за рамку у входа в зал.
+FP_ORDER,Slip under the record,Записка под пластинкой
+FP_SLIP,Start with the year I came here. End with the year the clock stopped.\n\n1975   →   1976   →   1977\n\nWait for the chair to turn after each show.,"Начни с года, когда я сюда приехала. Закончи годом, когда встали часы.\n\n1975   →   1976   →   1977\n\nПосле каждой передачи жди поворота кресла."
+FP_CLOSE,E   Put back      ·      Esc   Leave,E   Положить      ·      Esc   Отойти
+FP_TIME,The clock in the living room,Часы в зале
+FP_HANDS,A / D   Hour      ·      W / S   Minutes      ·      E   Check      ·      Esc   Leave,A / D   Часы      ·      W / S   Минуты      ·      E   Проверить      ·      Esc   Отойти
+FP_NO_TIME,There's a photograph behind the frame above the gramophone.,За рамкой над граммофоном спрятана фотография.
+FP_MISS,The latch won't move. Check the 1977 photo.,Защёлка не поддалась. Сверься со снимком 1977 года.
+FP_FIND,An inscription reads “Set it to the time he left.”,Надпись на крышке «Поставь время его ухода».
+FP_BEAT,The pendulum stopped. Something is scraping inside.,Маятник замер. Внутри что-то скребётся.
+FP_TUNE,Tuning,Настройка
+FP_ONAIR,Show received   ·   %d / 3,Передача принята   ·   %d / 3
+FP_OFFAIR,No signal,Нет сигнала
+FP_LATER,Not this year. Check the slip in the journal.,Другой год. Сверься с запиской в журнале.
+FP_BEFORE,The Guest is waiting. Check the photographs and his record.,Гость ждёт. Сначала нужны снимки и его пластинка.
+FP_CLOSED,The clock is locked. Look behind the frame above the gramophone.,Часы заперты. Загляни за рамку над граммофоном.
+FP_HELP,Tab   Journal,Tab   Журнал
+FP_HIDE,E — check behind the frame,E — заглянуть за рамку
+FP_YEAR,Photo %d,Снимок %d года
+FP_STAMP,Time,Время
+FP_MARK,Sleeve,Знак на конверте
+FP_KEEP,Already received,Уже принято

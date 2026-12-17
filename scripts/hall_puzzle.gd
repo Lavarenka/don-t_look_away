@@ -43,6 +43,8 @@ var _corr_hint_t := -1.0
 
 var stash_portrait := 1        ## за каким портретом спрятан ключик от шкатулки (1 Вера, 2 Степан, 3 Аня)
 var clock_open := false
+var clock_drawer: Node3D
+var matchbox: Node3D
 var _no_match := 0
 var _behind_done := {}
 
@@ -59,7 +61,21 @@ func _setup_extras() -> void:
 	stash_portrait = randi_range(1, 3)
 	var clock := L.get_node("Clock") as Node3D
 	L.targets.append({"id": "h_clock", "pos": clock.global_position + Vector3(0, -0.05, 0.1), "th": 0.35, "dist": 2.3})
-	L.extra_hints["h_clock"] = "H_CLOCK"
+	L.extra_hints["h_clock"] = "FP_WIND"
+	clock_drawer = Node3D.new()
+	clock.add_child(clock_drawer)
+	clock_drawer.position = Vector3(0,-0.292,0.088)
+	_drawer_part(Vector3(0.193,0.066,0.012),Vector3(0,0,0.018),Color("462918"))
+	_drawer_part(Vector3(0.178,0.045,0.006),Vector3(0,0,0.026),Color("613821"))
+	_drawer_part(Vector3(0.039,0.012,0.015),Vector3(0,0,0.035),Color("987045"),0.58)
+	_drawer_part(Vector3(0.188,0.01,0.146),Vector3(0,-0.027,-0.061),Color("321e12"))
+	for side in [-1,1]:
+		_drawer_part(Vector3(0.008,0.049,0.14),Vector3(side*0.089,-0.004,-0.058),Color("462918"))
+	matchbox = preload("res://models/props/matchbox.glb").instantiate()
+	clock_drawer.add_child(matchbox)
+	matchbox.scale = Vector3.ONE*1.24
+	matchbox.position = Vector3(-0.009,-0.021,-0.043)
+	matchbox.visible = false
 	for i in 3:
 		var p := L.get_node("Portrait%d" % (i + 1)) as Node3D
 		L.targets.append({"id": "h_p%d" % (i + 1), "pos": p.global_position + Vector3(0.05, 1.7, 0), "th": 0.28, "dist": 2.0})
@@ -124,22 +140,50 @@ func interact(id: String) -> void:
 	if not id.begins_with("h_"):
 		return
 	if id == "h_clock":
-		_open_clock()
+		L.memories.open(id)
 	elif id.begins_with("h_p"):
 		_look_behind(int(id.right(1)))
 
 
-## Дверца часов скрипит — на полочке за маятником коробок спичек.
+func _drawer_part(size: Vector3,pos: Vector3,col: Color,metal := 0.0) -> void:
+	var part := MeshInstance3D.new()
+	var shape := BoxMesh.new()
+	shape.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.metallic = metal
+	mat.roughness = 0.56
+	shape.material = mat
+	part.mesh = shape
+	part.position = pos
+	clock_drawer.add_child(part)
+
+
+## Открываем потайной ящик только после решения часов.
 func _open_clock() -> void:
+	if clock_open:
+		return
 	clock_open = true
-	var clock := L.get_node("Clock") as Node3D
-	L._sfx3d("creak", clock.global_position, -8.0, 1.7)
+	L.haunts.done["clock_stop"] = true
+	var sound: Node = L.living_audio
+	sound.at("latch",clock_drawer.global_position,-9,0.81)
+	sound.at("drawer",clock_drawer.global_position,-11,1.15)
+	matchbox.visible = true
 	var tw := create_tween()
-	tw.tween_property(clock, "rotation:z", 0.04, 0.12)
-	tw.tween_property(clock, "rotation:z", 0.0, 0.3)
+	tw.tween_property(clock_drawer,"position:z",0.218,0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(matchbox,"position:y",0.078,0.28)
+	tw.parallel().tween_property(matchbox,"rotation:x",0.98,0.28)
+	tw.tween_interval(0.36)
 	await tw.finished
-	L._sfx("pickup", -6.0)
-	L.inv.add("matches")
+	clock_open = L.inv.add("matches")
+	if clock_open:
+		matchbox.visible = false
+		sound.near("pickup",-11)
+	else:
+		matchbox.visible = false
+		matchbox.rotation.x = 0
+		matchbox.position.y = -0.021
+		clock_drawer.position.z = 0.088
 
 
 ## Заглянуть за портрет: там ключик — или портрет «оживает».
@@ -173,14 +217,6 @@ func _look_behind(i: int) -> void:
 		create_tween().tween_property(pic, "modulate", Color.WHITE, 1.8).set_delay(0.6)
 		await get_tree().create_timer(0.8).timeout
 	L.busy = false
-
-
-## Сбился порядок: кресло со скрипом отворачивается обратно.
-func tv_reset() -> void:
-	var chair := L.get_node_or_null("Armchair") as Node3D
-	L.living_audio.at("return", Vector3(-0.3, 0.48, -3), -6)
-	if chair:
-		create_tween().tween_property(chair, "rotation:y", _chair_tv + CHAIR_AWAY, 0.8).set_trans(Tween.TRANS_SINE)
 
 
 ## Нашли его передачу: кресло поворачивается к экрану на треть.
