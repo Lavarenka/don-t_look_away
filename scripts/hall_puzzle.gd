@@ -31,6 +31,9 @@ var _turn_t := 0.0
 var _tv_mist := 0
 var _tv_last := -100.0
 var _candle_mist := 0
+var _burn_time := 0.0
+var _flames: Array[Node3D] = []
+var _candle_lights: Array[OmniLight3D] = []
 var _chair_tv := 0.0
 var _anya: Node3D
 var _anya_seen := 0.0
@@ -78,24 +81,11 @@ func _setup_extras() -> void:
 	matchbox.visible = false
 	for i in 3:
 		var p := L.get_node("Portrait%d" % (i + 1)) as Node3D
+		_flames.append(p.get_node("Flame"))
+		_candle_lights.append(p.get_node("Light"))
 		L.targets.append({"id": "h_p%d" % (i + 1), "pos": p.global_position + Vector3(0.05, 1.7, 0), "th": 0.28, "dist": 2.0})
 		L.extra_hints["h_p%d" % (i + 1)] = "H_PORTRAIT"
-	var soot := Label3D.new()
-	soot.text = tr("H_SOOT2_%d" % stash_portrait)
-	soot.font_size = 64
-	soot.pixel_size = 0.0028
-	soot.modulate = Color(0.16, 0.02, 0.015, 0.9)
-	soot.outline_size = 0
-	soot.shaded = true
-	soot.layers = MIRROR_LAYER
-	soot.position = Vector3(1.06, 1.05, -11.0)
-	soot.rotation.y = -PI / 2
-	soot.rotation.z = -0.05
-	preload("res://scripts/fonts.gd").label3d(soot, preload("res://scripts/fonts.gd").SCRAWL, 1.3)
-	L.add_child(soot)
-	if WT.ENABLED:                                # сажа прямо на обоях (декаль), а не табличка в воздухе
-		soot.visible = false
-		WT.soot(L, soot.text, Vector3(1.098, 1.05, -11.0), Vector3.RIGHT, 0.2, soot.modulate, MIRROR_LAYER, -0.05, 11)
+	WT.shard_message(L, tr("H_SOOT2_%d" % stash_portrait), Vector3(1.092, 1.32, -11.0), MIRROR_LAYER, -0.05)
 
 
 ## Смотрит ли игрок сквозь поднятый осколок примерно на точку p.
@@ -371,28 +361,24 @@ func _build_mirror_world() -> void:
 		pl.layers = REAL_LAYER
 		var m := pl.duplicate() as Label3D
 		m.name = "PlaqueMirror"
-		m.text = tr("LVL_PORTRAIT_%dR" % (i + 1))
+		# Даты остаются на отдельном слое. У имени и цифр разная высота строки.
+		var lines := tr("LVL_PORTRAIT_%dR" % (i + 1)).replace("\\n", "\n").split("\n", false, 1)
+		m.text = lines[0].to_upper()
 		m.layers = MIRROR_LAYER
-		m.modulate = Color(0.95, 0.85, 0.75) if pl.outline_size > 0 else Color(0.3, 0.03, 0.02, 0.95)   # на латуни — будто процарапано и в крови
-		preload("res://scripts/fonts.gd").label3d(m, preload("res://scripts/fonts.gd").SCRAWL, 1.25)
+		m.modulate = Color("ffb787")
+		m.position.y += 0.025
+		m.pixel_size = 0.00049
 		pl.get_parent().add_child(m)
-	# надпись сажей на стене напротив портретов
-	var soot := Label3D.new()
-	soot.text = tr("PZ_SOOT")
-	soot.font_size = 80
-	soot.pixel_size = 0.003
-	soot.modulate = Color(0.16, 0.02, 0.015, 0.9)
-	soot.outline_size = 0
-	soot.shaded = true
-	soot.layers = MIRROR_LAYER
-	soot.position = Vector3(1.06, 1.35, -15.2)
-	soot.rotation.y = -PI / 2
-	soot.rotation.z = 0.06
-	preload("res://scripts/fonts.gd").label3d(soot, preload("res://scripts/fonts.gd").SCRAWL, 1.3)
-	L.add_child(soot)
-	if WT.ENABLED:
-		soot.visible = false
-		WT.soot(L, soot.text, Vector3(1.098, 1.35, -15.2), Vector3.RIGHT, 0.27, soot.modulate, MIRROR_LAYER, 0.06, 23)
+		if lines.size() > 1:
+			var years := m.duplicate() as Label3D
+			years.name = "Years"
+			years.text = lines[1].replace(" ", "")
+			years.position.y -= 0.049
+			years.pixel_size = 0.00059
+			years.modulate = Color("fff3ca")
+			pl.get_parent().add_child(years)
+	WT.shard_message(L, "\n".join(tr("PZ_SOOT").split(" ", false, 1)),
+		Vector3(1.092, 1.43, -15.2), MIRROR_LAYER, 0.06)
 	# Аня: в коридоре её видно только в осколке
 	_anya = preload("res://scripts/spirit.gd").new()
 	_anya.position = Vector3(-0.55, 0, -9.55)
@@ -607,7 +593,21 @@ func _process(delta: float) -> void:
 	_update_corridor(delta)
 
 
+func _flicker_candles(delta: float) -> void:
+	_burn_time += delta
+	for i in _flames.size():
+		if not L.candles_lit[i]:
+			continue
+		var t := _burn_time + i * 3.7
+		var flicker := 0.11 * sin(t * 8.1) + 0.06 * sin(t * 17.3 + sin(t * 5.5))
+		_candle_lights[i].light_energy = 0.84 + flicker
+		_flames[i].scale.y = 1.0 + flicker
+		_flames[i].rotation.x = sin(t * 7.8) * 0.14 + flicker * 0.5
+
+
 func _update_corridor(delta: float) -> void:
+	if L.phase == "corridor":
+		_flicker_candles(delta)
 	if L.phase != "corridor" or L.exit_unlocked:
 		_anya.visible = false
 		_turn_t = 0.0

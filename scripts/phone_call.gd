@@ -38,7 +38,7 @@ var _rest_xf: Transform3D       ## трубка на рычагах (относ�
 var CORD_START: Vector3         ## гнездо шнура на корпусе (в осях меша телефона)
 var CORD_END: Vector3           ## куда шнур входит в трубку (в осях трубки)
 var EARPIECE: Vector3           ## слуховой стакан (в осях трубки)
-## «Канон» трубки: начало — центр ручки посередине, X — от слухового стакана к микрофону,
+## Оси трубки: начало — центр ручки, X — от микрофона к уху,
 ## Y — вверх (стаканы смотрят вниз), Z — к лицевой стороне телефона (к игроку). В осях узла трубки.
 var _hc := Transform3D()
 var _hh := 0.02                 ## полувысота ручки
@@ -74,7 +74,7 @@ var _have_hand := false
 var _attached := false
 var _handset_in_hand := Transform3D()
 var _lean := 0.0                ## насколько наклонился вперёд, м
-var _pole_k := 0.0              ## локоть: 0 — вниз-наружу (тянется к столу), 1 — наружу-вперёд (у уха)
+var _pole_k := 0.0              ## локоть: 0 — вниз-наружу (тянется к столу), 1 — под кистью у уха
 var _look_on := false
 var stand_side := 0.0           ## насколько встать правее трубки (левое плечо — напротив неё), м
 var grip_tilt := -0.2           ## наклон пальцев хвата: минус — костяшки ниже, кисть продолжает предплечье
@@ -172,7 +172,8 @@ func _split(mi: MeshInstance3D) -> void:
 			m_sum += q; m_n += 1; m_ymin = minf(m_ymin, q.y)
 	var ec: Vector3 = e_sum / maxf(e_n, 1)
 	var mc: Vector3 = m_sum / maxf(m_n, 1)
-	# слуховой — тот стакан, что дальше от шнура
+	# Ось X направлена к старому выходу шнура модели. Сохраняем её
+	# для подхода к столу и хвата, даже когда меняем сторону подключения.
 	var cc := cab.get_center()
 	if Vector2(ec.x - cc.x, ec.z - cc.z).length() < Vector2(mc.x - cc.x, mc.z - cc.z).length():
 		var tv := ec; ec = mc; mc = tv
@@ -201,8 +202,11 @@ func _split(mi: MeshInstance3D) -> void:
 	_hh = (top - bot) * 0.5
 	_hd = (smax - smin) * 0.5
 	var half := Vector3(mc.x - ec.x, 0.0, mc.z - ec.z).length() * 0.5
-	EARPIECE = _hc * Vector3(-half, e_ymin + 0.002 - hcy, 0.0)
-	CORD_END = _hc * Vector3(half - 0.015, m_ymin + 0.006 - hcy, 0.0)
+	# Для левой руки к уху идёт стакан со стороны большого пальца.
+	# Микрофон и оба конца нового витого шнура переносим на другую сторону.
+	EARPIECE = _hc * Vector3(half, m_ymin + 0.002 - hcy, 0.0)
+	CORD_END = _hc * Vector3(-half + 0.015, e_ymin + 0.006 - hcy, 0.0)
+	CORD_START -= 2.0 * ax * (CORD_START - mid).dot(ax)
 	var mat := mi.get_active_material(0)
 	_cord_mat = mat
 	var a_lo := arr.duplicate()
@@ -472,8 +476,11 @@ func _lean_needed(goal: Vector3) -> float:
 func _pole_pos() -> Vector3:
 	var b: Vector3 = body.global_position
 	var low := b + Vector3.UP * 0.8 - _right * 0.7 - _fwd * 0.15       # тянется к столу: локоть вниз-наружу
-	var high := b + Vector3.UP * 1.3 - _right * 0.75 + _fwd * 0.35     # у уха: локоть наружу и чуть вперёд
-	return low.lerp(high, _pole_k)
+	# При подъёме локоть остаётся ниже запястья. В конце движения
+	# направляем его вдоль ладони, чтобы кисть не загибалась у щеки.
+	var raised := b + Vector3.UP * 0.72 - _right * 0.24 + _fwd * 0.45
+	var aligned := hand_goal.origin - hand_goal.basis * _f_local * _arm_len
+	return low.lerp(raised, _pole_k).lerp(aligned, smoothstep(0.58, 1.0, _pole_k))
 
 
 ## Хват: где должна быть кисть (запястье и поворот), чтобы держать трубку, стоящую в hx.
@@ -491,11 +498,20 @@ func _grip_world(hx: Transform3D) -> Transform3D:
 func _ear_xf() -> Transform3D:
 	var cam: Camera3D = L.player.cam
 	var cb := cam.global_basis.orthonormalized()
-	var to_mouth := (-cb.y * 0.85 - cb.z * 0.45 + cb.x * 0.12).normalized()
-	var bc := _frame(to_mouth, -cb.x)                 # канон: X — к микрофону, Y — от стаканов (наружу от головы)
+	var to_mouth := (-cb.y * 0.76 - cb.z * 0.62 + cb.x * 0.12).normalized()
+	var bc := _frame(-to_mouth, -cb.x)                 # канон: X — к уху, Y — от стаканов (наружу от головы)
 	var bn := (bc * _hc.basis.orthonormalized().inverse()).orthonormalized()
 	var ear: Vector3 = cam.global_position - cb.x * 0.095 - cb.y * 0.03 + cb.z * 0.075
 	return Transform3D(bn, ear - bn * EARPIECE)
+
+
+## Одна дуга для обоих направлений. Сначала приподнимаем трубку и уводим
+## влево, чтобы стаканы прошли мимо лица, не задевая камеру.
+func _carry(home: Transform3D, ear: Transform3D, k: float) -> void:
+	var hx := home.interpolate_with(ear, k)
+	hx.origin += (Vector3.UP * 0.07 - _right * 0.09) * sin(PI * k)
+	_set_goal(hx * _handset_in_hand.affine_inverse())
+	_pole_k = k
 
 
 func _attach() -> void:
@@ -658,11 +674,7 @@ func run() -> void:
 	_look_on = false
 	var tw3 := create_tween().set_parallel()
 	tw3.tween_method(func(k: float):
-		var e := _smooth(k)
-		var hx := home.interpolate_with(_ear_xf(), e)
-		hx.origin += Vector3.UP * 0.07 * sin(PI * e)               # дуга, а не прямая
-		_set_goal(hx * _handset_in_hand.affine_inverse())
-		_pole_k = e, 0.0, 1.0, 1.1)
+		_carry(home, _ear_xf(), _smooth(k)), 0.0, 1.0, 1.1)
 	tw3.tween_method(_set_lean, lean_grab, 0.0, 1.0).set_trans(Tween.TRANS_SINE)
 	tw3.tween_property(p.head, "rotation:x", -0.05, 1.0).set_trans(Tween.TRANS_SINE)
 	tw3.tween_property(cam, "rotation:z", 0.07, 1.0).set_trans(Tween.TRANS_SINE)
@@ -683,11 +695,7 @@ func run() -> void:
 	_look_on = true
 	var tw4 := create_tween().set_parallel()
 	tw4.tween_method(func(k: float):
-		var e := _smooth(k)
-		var hx := from.interpolate_with(home, e)
-		hx.origin += Vector3.UP * 0.07 * sin(PI * e)
-		_set_goal(hx * _handset_in_hand.affine_inverse())
-		_pole_k = 1.0 - e, 0.0, 1.0, 1.0)
+		_carry(home, from, 1.0 - _smooth(k)), 0.0, 1.0, 1.0)
 	tw4.tween_method(_set_lean, 0.0, lean_grab, 1.0).set_trans(Tween.TRANS_SINE)
 	tw4.tween_property(cam, "rotation:z", 0.0, 0.9)
 	await tw4.finished

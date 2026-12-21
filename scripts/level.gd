@@ -24,6 +24,8 @@ const FONTS = preload("res://scripts/fonts.gd")
 @onready var door1: Node3D = $Door1
 @onready var exit_door: Node3D = $ExitDoor
 @onready var bulb: OmniLight3D = $CorridorBulb
+var sconce_bounce: SpotLight3D
+var door_spill: OmniLight3D
 @onready var zombie: Node3D = $Zombie
 var zombie_anim: AnimationPlayer
 var zombie_run := false
@@ -164,11 +166,14 @@ func _localize_scene() -> void:
 	for n in ["DecalNeSmotri", "DecalOnZdes"]:
 		var d := get_node_or_null(n) as Decal
 		if d and preload("res://scripts/wall_text.gd").ENABLED:
-			d.position.x = signf(d.position.x) * 1.098
-			d.size.y = 0.2
+			var right: bool = n == "DecalNeSmotri"
+			d.position = Vector3(1.098, 1.68, -9.83) if right else Vector3(-1.098, 1.73, -13.5)
+			d.rotation.z = -0.055 if right else 0.04
+			d.size = Vector3(1.73, 0.2, 0.47)
+			d.modulate = Color(1.0, 0.52, 0.42, 1.8)
 			d.texture_orm = preload("res://scripts/wall_text.gd").matte(0.45)   # кровь чуть блестит в луче фонаря
 			d.texture_emission = d.texture_albedo                  # еле заметно «тлеет» красным: видна и в полутьме
-			d.emission_energy = 0.12
+			d.emission_energy = 0.92
 			d.upper_fade = 0.3
 			d.lower_fade = 0.3
 	if not TranslationServer.get_locale().begins_with("en"):
@@ -641,6 +646,22 @@ func _label(sz: int, col: Color) -> Label:
 
 func _set_objective(t: String) -> void:
 	obj_label.text = tr("LVL_12") + tr(t)
+	grain_mat.set_shader_parameter("gallery", 1.0 if phase == "corridor" else 0.0)
+	# Тёплая бумага и медь на фоне холодной дымки. В следующих комнатах — штатные цвета.
+	if phase == "corridor":
+		obj_label.add_theme_color_override("font_color", Color("d4b99a"))
+		obj_label.add_theme_color_override("font_outline_color", Color("1a0e0d"))
+		obj_label.add_theme_constant_override("outline_size", 4)
+		hint_label.add_theme_color_override("font_color", Color("ffddae"))
+		hint_label.add_theme_color_override("font_outline_color", Color("210d0b"))
+		msg_label.add_theme_color_override("font_color", Color("eee2cf"))
+	elif obj_label.has_theme_constant_override("outline_size"):
+		obj_label.remove_theme_constant_override("outline_size")
+		obj_label.remove_theme_color_override("font_outline_color")
+		obj_label.add_theme_color_override("font_color", Color(0.6, 0.57, 0.5))
+		hint_label.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75))
+		FONTS.subtitle(hint_label)
+		msg_label.add_theme_color_override("font_color", Color(0.9, 0.87, 0.8))
 
 
 func _say(t: String, sec := 3.5) -> void:
@@ -1685,6 +1706,8 @@ func _setup_house() -> void:
 	var it := preload("res://scripts/interior.gd").new()
 	add_child(it)
 	it.setup(self)
+	sconce_bounce = bulb.get_node_or_null("SconceBounce")
+	door_spill = $ExitLamp.get_node_or_null("DoorSpill")
 
 
 func _hinge(wall: String, pivot: Node3D) -> void:
@@ -1737,7 +1760,7 @@ func _process(delta: float) -> void:
 			memories.refresh()
 
 	if door1_open and not bulb_dead:
-		bulb.light_energy = 0.0 if randf() < 0.05 else 1.0 * randf_range(0.8, 1.0)
+		bulb.light_energy = 0.0 if randf() < 0.05 else 0.82 * randf_range(0.8, 1.0)
 
 	# свечение лампочек повторяет их свет; аварийная лампа иногда мигает
 	corr_glow.emission_energy_multiplier = bulb.light_energy * 6.0
@@ -1745,6 +1768,9 @@ func _process(delta: float) -> void:
 	var el: SpotLight3D = $ExitLamp
 	el.light_energy = (0.0 if randf() < 0.025 else 1.6 * randf_range(0.9, 1.0)) if exit_lamp_on else 0.0
 	exit_glow.emission_energy_multiplier = el.light_energy * 4.0
+	if sconce_bounce and door_spill:
+		sconce_bounce.light_energy = bulb.light_energy * 1.85
+		door_spill.light_energy = el.light_energy * 0.48
 
 	# случайные звуки дома
 	if time_now > next_amb and phase != "end" and player.global_position.z < 0.0 and living_audio.attenuation < 0.5:

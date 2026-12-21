@@ -264,3 +264,61 @@ static func _fill_enamel(m: StandardMaterial3D, host: Node, text: String, aspect
 	var tex := await _bake(host, text, FONTS.UI, 96, Vector2i(int(180 * aspect), 180), 0, FX_ENAMEL, {"seed": float(seed)})
 	m.albedo_color = Color.WHITE
 	m.albedo_texture = tex
+
+## В осколке слова проступают светлым пеплом в копоти. Запекаем один раз,
+## фиксируем максимальную ширину для самого длинного имени на обоих языках.
+const ASH := """
+shader_type canvas_item;
+render_mode blend_disabled;
+%s
+void fragment() {
+	vec2 px = TEXTURE_PIXEL_SIZE;
+	vec2 p = UV / px;
+	float grain = fb(p * 0.16);
+	float smudge = fb(p * vec2(0.018,0.035));
+	vec2 uv = UV + vec2(grain-0.5, smudge-0.5) * px * 3.0;
+	float ink = texture(TEXTURE,uv).a;
+	float halo = 0.0;
+	for (int i = -2; i <= 2; i++) {
+		for (int j = -2; j <= 2; j++) {
+			halo += texture(TEXTURE, uv + vec2(float(i),float(j))*px*4.0).a;
+		}
+	}
+	float dust = smoothstep(0.04,0.4,halo/25.0);
+	float streak = texture(TEXTURE, uv - vec2(0.0, px.y * 30.0 * smudge)).a;
+	vec3 ash = mix(vec3(0.66,0.23,0.12), vec3(1.0,0.92,0.74), smoothstep(0.08,0.68,grain));
+	float a = max(dust * (0.64 + 0.35 * smudge), streak * 0.36 * grain);
+	COLOR = vec4(mix(vec3(0.09,0.008,0.005),ash,ink),max(a,ink));
+}
+"""
+
+static func shard_message(host: Node3D, text: String, pos: Vector3, layer: int, tilt: float) -> void:
+	var words := text.replace("\\n", "\n")
+	if not ENABLED:
+		var fallback := Label3D.new()
+		fallback.text = words
+		fallback.layers = layer
+		fallback.position = pos
+		fallback.rotation = Vector3(0, -PI/2, tilt)
+		fallback.font = _bold()
+		fallback.pixel_size = 0.002
+		host.add_child(fallback)
+		return
+	var tex := await _bake(host, words, _bold(), 126, Vector2i.ZERO, -26, ASH, {})
+	if not is_instance_valid(host):
+		return
+	var ink := StandardMaterial3D.new()
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_texture = tex
+	ink.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var quad := QuadMesh.new()
+	quad.size = tex.get_size() * minf(0.0013, 0.62 / tex.get_width())
+	quad.material = ink
+	var writing := MeshInstance3D.new()
+	writing.mesh = quad
+	writing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	writing.layers = layer
+	writing.position = pos
+	writing.rotation = Vector3(0, -PI/2, tilt)
+	host.add_child(writing)

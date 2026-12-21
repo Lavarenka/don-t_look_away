@@ -69,6 +69,14 @@ func _orient(sk: Skeleton3D, goal: Transform3D, w: float) -> void:
 	var axis := hg.origin - fg.origin
 	if axis.length_squared() > 1e-10:
 		axis = axis.normalized()
+		# Пока рука раскрыта, ведём пальцы вслед за предплечьем.
+		# Когда трубка уже в руке, её жёсткий хват менять нельзя.
+		var fingers: Vector3 = ht * scene.get("_f_local")
+		var bend := fingers.angle_to(axis)
+		var limit := deg_to_rad(21.0)
+		if bend > limit:
+			var give := w * (1.0 - float(scene.get("grip"))) * (1.0 - limit / bend)
+			ht = Basis(Quaternion.IDENTITY.slerp(Quaternion(fingers.normalized(), axis), give)) * ht
 		var r := Quaternion((ht * hc.inverse()).orthonormalized())
 		var d := axis.dot(Vector3(r.x, r.y, r.z))
 		var tw := Quaternion(axis.x * d, axis.y * d, axis.z * d, r.w)
