@@ -31,6 +31,10 @@
 !/shaders/living_pane.gdshader.uid
 !/textures/portrait_turn.png
 !/textures/portrait_turn.png.import
+!/textures/family_album.png
+!/textures/family_album.png.import
+!/scripts/portrait_print.gd
+!/scripts/portrait_print.gd.uid
 !/textures/specter.png
 !/textures/specter.png.import
 !/scripts/living_audio.gd

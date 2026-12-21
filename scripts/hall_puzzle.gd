@@ -10,6 +10,7 @@ extends Node
 ## Свечи зажигать в порядке ухода: Степан (1991) → Аня (2004) → Вера (2026).
 ## Пока свечи горят, нельзя поворачиваться к портретам спиной — задуют.
 
+const PortraitPrint = preload("res://scripts/portrait_print.gd")
 const WT = preload("res://scripts/wall_text.gd")
 const MIRROR_LAYER := 1 << 10   ## видно только в осколке
 const REAL_LAYER := 1 << 11     ## видно только без осколка
@@ -32,6 +33,7 @@ var _tv_mist := 0
 var _tv_last := -100.0
 var _candle_mist := 0
 var _burn_time := 0.0
+var _portraits: Array[PortraitPrint] = []
 var _flames: Array[Node3D] = []
 var _candle_lights: Array[OmniLight3D] = []
 var _chair_tv := 0.0
@@ -81,6 +83,7 @@ func _setup_extras() -> void:
 	matchbox.visible = false
 	for i in 3:
 		var p := L.get_node("Portrait%d" % (i + 1)) as Node3D
+		_portraits.append(PortraitPrint.new(p, i))
 		_flames.append(p.get_node("Flame"))
 		_candle_lights.append(p.get_node("Light"))
 		L.targets.append({"id": "h_p%d" % (i + 1), "pos": p.global_position + Vector3(0.05, 1.7, 0), "th": 0.28, "dist": 2.0})
@@ -608,6 +611,9 @@ func _flicker_candles(delta: float) -> void:
 func _update_corridor(delta: float) -> void:
 	if L.phase == "corridor":
 		_flicker_candles(delta)
+		if not L.busy and not L.player.frozen:
+			for photo in _portraits:
+				photo.watch(L.player.cam, delta)
 	if L.phase != "corridor" or L.exit_unlocked:
 		_anya.visible = false
 		_turn_t = 0.0

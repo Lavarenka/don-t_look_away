@@ -43,6 +43,9 @@ static func setup(level: Node3D) -> void:
 					vm.set_shader_parameter("wood_a", Color(0.17, 0.09, 0.05))
 					vm.set_shader_parameter("wood_b", Color(0.07, 0.035, 0.02))
 					vm.set_shader_parameter("seed", 11.0 + i * 3.0)
+					# Матовый лак: узкая полоса блика не должна засвечивать край фотографии.
+					vm.set_shader_parameter("clearcoat_k", 0.04)
+					vm.set_shader_parameter("rough_k", 2.35)
 					n.set_surface_override_material(s, vm)
 				elif mats.has(key):
 					n.set_surface_override_material(s, mats["Enamel"] if m.name == &"Plate" else mats[key])
