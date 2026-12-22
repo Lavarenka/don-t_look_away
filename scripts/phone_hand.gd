@@ -1,5 +1,5 @@
 extends SkeletonModifier3D
-## Для катсцены звонка (scripts/phone_call.gd). Идёт ПОСЛЕ TwoBoneIK3D: IK ставит запястье в точку,
+## Для звонка и обеих рук под кроватью. Идёт ПОСЛЕ TwoBoneIK3D: IK ставит запястье в точку,
 ## а здесь — всё остальное:
 ##   * голова и правая рука тела скрыты (камера внутри головы, правая держит фонарь);
 ##   * кисть поворачивается ровно так, как задано (scene.hand_goal — поворот кисти в мире),
@@ -11,7 +11,8 @@ const CURL := [0.95, 1.15, 0.85]         ## сгиб фаланг 1..3 при п
 const TWIST_SHARE := 0.5                 ## какую долю «поворота вокруг предплечья» берёт само предплечье
 var curl_axis := Vector3(1, 0, 0)        ## ось сгиба пальцев Mixamo (локальная): +X — в кулак
 var grip_override := -1.0                ## для отладки
-var scene: Node                          ## phone_call.gd
+var scene: Node                          ## phone_call.gd или fp_arm.gd
+var _phone_fingers := Vector3.ZERO
 var _head := -1
 var _rarm := -1
 var _hand := -1
@@ -21,7 +22,8 @@ var _f := []                             ## [[кость, фаланга]]
 var _thumb := []
 
 
-func setup(s: Node) -> void:
+func setup(s: Node, phone_fingers := Vector3.ZERO) -> void:
+	_phone_fingers = phone_fingers
 	scene = s
 
 
@@ -69,14 +71,15 @@ func _orient(sk: Skeleton3D, goal: Transform3D, w: float) -> void:
 	var axis := hg.origin - fg.origin
 	if axis.length_squared() > 1e-10:
 		axis = axis.normalized()
-		# Пока рука раскрыта, ведём пальцы вслед за предплечьем.
-		# Когда трубка уже в руке, её жёсткий хват менять нельзя.
-		var fingers: Vector3 = ht * scene.get("_f_local")
-		var bend := fingers.angle_to(axis)
-		var limit := deg_to_rad(21.0)
-		if bend > limit:
-			var give := w * (1.0 - float(scene.get("grip"))) * (1.0 - limit / bend)
-			ht = Basis(Quaternion.IDENTITY.slerp(Quaternion(fingers.normalized(), axis), give)) * ht
+		# Только у телефона ведём раскрытую кисть вслед за предплечьем.
+		# У обеих рук под кроватью своя заданная поза захвата.
+		if not _phone_fingers.is_zero_approx():
+			var fingers := ht * _phone_fingers
+			var bend := fingers.angle_to(axis)
+			var limit := deg_to_rad(21.0)
+			if bend > limit:
+				var give := w * (1.0 - float(scene.get("grip"))) * (1.0 - limit / bend)
+				ht = Basis(Quaternion.IDENTITY.slerp(Quaternion(fingers.normalized(), axis), give)) * ht
 		var r := Quaternion((ht * hc.inverse()).orthonormalized())
 		var d := axis.dot(Vector3(r.x, r.y, r.z))
 		var tw := Quaternion(axis.x * d, axis.y * d, axis.z * d, r.w)

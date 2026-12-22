@@ -404,7 +404,7 @@ func _spawn_body() -> void:
 	ik.set_target_node(0, ik.get_path_to(target))
 	ik.set_pole_node(0, ik.get_path_to(pole))
 	var hand_mod: SkeletonModifier3D = preload("res://scripts/phone_hand.gd").new()
-	hand_mod.call("setup", self)
+	hand_mod.call("setup", self, _f_local)
 	sk.add_child(hand_mod)
 	sk.skeleton_updated.connect(_on_skeleton_updated)
 
