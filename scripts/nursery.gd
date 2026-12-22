@@ -9,6 +9,7 @@ extends Node
 
 var door_locked := false   ## дверь детской уже захлопнулась
 var L: Node
+var look: Node3D
 var CODE := []           ## порядок клавиш (цвета) — по номерам на рисунках, номера каждый раз новые
 var nums := [1, 2, 3, 4, 5]   ## номер в углу каждого рисунка
 const NUM_COLORS := [Color8(235, 190, 20), Color8(205, 35, 30), Color8(40, 80, 200), Color8(40, 150, 50), Color8(240, 240, 235)]
@@ -112,7 +113,9 @@ func _ready() -> void:
 	hint.position = Vector2(0, 490)
 	hint.size = Vector2(640, 30)
 	viewer.add_child(hint)
-	L.get_node("NightLight").light_energy = 0.0
+	look = preload("res://scripts/nursery_look.gd").new()
+	L.add_child(look)
+	look.setup(L)
 
 
 ## Рисунок закрывается на E или кнопкой мыши. Ловим ввод сами: пока рисунок
@@ -230,9 +233,6 @@ func _process(delta: float) -> void:
 		L.extra_hints["n_box"] = "NUR_BOX_WIND" if L.inv.has("mb_key") else "NUR_20"
 	if hiding:
 		_update_hide(delta)
-	if L.phase == "nursery" and not solved:
-		var nl: OmniLight3D = L.get_node("NightLight")
-		nl.light_energy = 0.0 if randf() < 0.04 else 0.35 * randf_range(0.85, 1.0)
 
 
 ## Случайные номера на рисунках: дорисовываем цифру мелком в кружок в углу.
@@ -531,9 +531,7 @@ func _solve() -> void:
 			L._sfx("creak", -6.0, 0.8)
 	await get_tree().create_timer(1.0).timeout
 	# свет уходит
-	for n in ["MoonNW", "MoonNE", "NursFill"]:
-		create_tween().tween_property(L.get_node(n), "light_energy", 0.0, 2.0)
-	L.get_node("NightLight").light_energy = 0.0
+	look.blackout()
 	L.drone.stop()
 	await get_tree().create_timer(1.5).timeout
 	L._sfx("whisper", 0.0, 1.2)

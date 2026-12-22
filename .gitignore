@@ -33,6 +33,14 @@
 !/textures/portrait_turn.png.import
 !/textures/family_album.png
 !/textures/family_album.png.import
+!/scripts/nursery_look.gd
+!/scripts/nursery_look.gd.uid
+!/shaders/nursery_floor.gdshader
+!/shaders/nursery_floor.gdshader.uid
+!/textures/nursery_hare.png
+!/textures/nursery_hare.png.import
+!/textures/nursery_wood.png
+!/textures/nursery_wood.png.import
 !/scripts/portrait_print.gd
 !/scripts/portrait_print.gd.uid
 !/textures/specter.png

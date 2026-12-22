@@ -586,8 +586,11 @@ func _bear_fall() -> void:
 	var tw := create_tween()
 	tw.tween_property(b, "rotation:x", 0.35, 0.5).set_trans(Tween.TRANS_SINE)
 	tw.tween_interval(0.25)
-	tw.tween_property(b, "global_position", b.global_position + Vector3(0.75, -0.78, 0.25), 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.parallel().tween_property(b, "rotation:x", 1.5, 0.4)
+	# Соскальзывает с края матраса, не задевая тумбу и рисунок на полу.
+	tw.tween_property(b, "global_position", Vector3(-0.62, 0.61, -23.18), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(b, "global_position:x", -0.32, 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(b, "global_position:y", 0.105, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(b, "rotation:x", 1.5, 0.32)
 	await tw.finished
 	_once3d("thump", b.global_position, -4.0, 1.5)
 

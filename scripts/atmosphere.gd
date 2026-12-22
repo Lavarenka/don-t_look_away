@@ -35,7 +35,7 @@ func setup(level: Node) -> void:
 	L = level
 	_ground_fog()
 	_soft_dust()
-	for n in ["MoonW", "MoonE", "MoonNW", "MoonNE", "AMoonN", "AMoonS"]:
+	for n in ["MoonW", "MoonE", "AMoonN", "AMoonS"]:
 		var m := L.get_node_or_null(n) as Light3D
 		if m:
 			if L.LIVING_ROOM_V2 and n in ["MoonW", "MoonE"]:
