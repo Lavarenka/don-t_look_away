@@ -143,7 +143,7 @@ var voice_player: AudioStreamPlayer
 
 
 func _voice(key: String) -> void:
-	if living_audio and living_audio.attenuation >= 1.0:
+	if living_audio and living_audio.first_floor():
 		return
 	var st := SETTINGS.voice(key)
 	if st == null:
@@ -680,20 +680,19 @@ func _say(t: String, sec := 3.5) -> void:
 # ---------------- звук ----------------
 func _setup_audio() -> void:
 	SETTINGS.master_fx(true)                     # одна реверберация + лимитер (не копятся при перезагрузке)
-	# нагнетающий фон: тихий тревожный гул (звуки — Sonniss GDC 2026, см. CREDITS.txt)
+	# Фон следующих глав, на первом этаже его заменяют записи living_audio.
 	drone = AudioStreamPlayer.new()
 	drone.stream = _loop_stream("dread")
 	drone.volume_db = -8.0
 	add_child(drone)
-	drone.play()
 	# дом «живёт»: дождь по окнам, ветер в трубе, гул старой проводки
 	for l in [["rain_window", -13.0], ["chimney", -15.0], ["house_hum", -16.0]]:
 		var a := AudioStreamPlayer.new()
 		a.stream = _loop_stream(l[0])
 		a.volume_db = l[1]
 		add_child(a)
-		a.play()
 		amb_layers[l[0]] = a
+	living_audio._set_floor(living_audio.first_floor())
 
 
 func _loop_stream(n: String) -> AudioStream:
@@ -710,6 +709,10 @@ func quiet_for(sec: float) -> bool:
 
 ## Звук по имени; если есть варианты (giggle_2.wav, giggle_3.wav…) — каждый раз случайный.
 func _stream(n: String) -> AudioStream:
+	if living_audio and living_audio.first_floor():
+		var take: AudioStream = living_audio.recording(n)
+		if take:
+			return take
 	if not sfx_cache.has(n):
 		var v := [load("res://audio/%s.wav" % n)]
 		for i in range(2, 6):
@@ -735,6 +738,7 @@ func _sfx(n: String, db := 0.0, pitch := 1.0, force := false) -> void:
 			"pickup": living_audio.near("key", -10)
 			"page": living_audio.paper()
 			"door": living_audio.at("door", Vector3(0, 1.1, -5.87), -7)
+			"bang": living_audio.at("bang", Vector3(0,1.1,-5.87),-5,pitch)
 			"knock": living_audio.at(living_audio.variant("tap", 3), Vector3(0, 1.1, -5.87), -10)
 			"whisper", "whisper_harsh": living_audio.close_breath()
 			"heartbeat": living_audio.near("pulse", -13)
@@ -784,7 +788,7 @@ func _on_step() -> void:
 	if foyer and player.global_position.z > 0.46 and player.global_position.z < 6.0:
 		foyer.foley.step()
 		return
-	if living_audio.attenuation > 0.5:
+	if living_audio.first_floor():
 		living_audio.step()
 		return
 	_sfx("step%d" % (randi() % 4), -10.0, randf_range(0.9, 1.1), true)     # свои шаги слышны всегда
@@ -880,7 +884,7 @@ func _interact() -> void:
 			else:
 				door1_open = true
 				inv.remove("key")
-				_sfx("door", -4.0)
+				living_audio.open_door(Vector3(0,1.1,-5.87),1.18)
 				create_tween().tween_property(door1, "rotation:y", 1.6, 1.6).set_trans(Tween.TRANS_SINE)
 				phase = "corridor"
 				SETTINGS.reach(2)
@@ -1611,7 +1615,7 @@ func _screamer(after: Callable) -> void:
 	scare_done = after
 	mask.visible = true
 	fade.color.a = 0.0
-	_sfx("scream_mask", 2.0)       # маска: прежний звук
+	_sfx("scream_mask", -4.0)
 	player.shake = 1.0
 
 
@@ -1638,7 +1642,7 @@ func _update_scare(delta: float) -> void:
 func _open_nursery() -> void:
 	events["nursery_open"] = true
 	busy = true
-	_sfx("door", -4.0, 0.8)
+	living_audio.open_door(Vector3(0,1.1,-18),0.92)
 	create_tween().tween_property(exit_door, "rotation:y", 1.6, 2.2).set_trans(Tween.TRANS_SINE)
 	await get_tree().create_timer(1.5).timeout
 	phase = "nursery"
@@ -1773,7 +1777,7 @@ func _process(delta: float) -> void:
 		door_spill.light_energy = el.light_energy * 0.48
 
 	# случайные звуки дома
-	if time_now > next_amb and phase != "end" and player.global_position.z < 0.0 and living_audio.attenuation < 0.5:
+	if not living_audio.first_floor() and time_now > next_amb and phase != "end" and player.global_position.z < 0.0 and living_audio.attenuation < 0.5:
 		next_amb = time_now + randf_range(10.0, 20.0)
 		var r := randf()
 		var p: Vector3 = player.global_position + Vector3(randf_range(-6, 6), 1.5, randf_range(-6, 6))

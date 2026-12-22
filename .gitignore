@@ -21,6 +21,8 @@
 !/scripts/foyer*.gd.uid
 !/shaders/foyer*.gdshader
 !/shaders/foyer*.gdshader.uid
+!/audio/floor1/*.wav
+!/audio/floor1/*.wav.import
 !/audio/foyer/*.wav
 !/audio/foyer/*.wav.import
 !/scripts/living_tension.gd

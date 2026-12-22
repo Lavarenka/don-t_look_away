@@ -117,3 +117,14 @@
   https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD
   Пробные реплики audio/living/ru_*, audio/living/en_* и voice/en отключены.
   Ограничения на другие тестовые записи voice/en выше по-прежнему актуальны.
+
+Первый этаж · audio/floor1
+- Шаги по паркету floor0–3 — nicotep, footstepsLogellou2, CC0, https://freesound.org/s/804599/
+- Дальние шаги step0–3 — marythewitch, Footsteps on the old wooden floor, CC0, https://freesound.org/s/636531/
+- Телефон ring — MPTSound, Old style phone ringer.wav, CC0, https://freesound.org/s/552484/
+- Ковёр pile0–3, стуки tap0–2 и knock0–2 — Kenney, Impact Sounds, CC0, https://kenney.nl/assets/impact-sounds
+- door, tv_scream и pulse — фрагменты door (volivieri, CC BY 4.0), scream (Grez1, CC0) и heartbeat (Cloud-10, CC0), см. выше. Изменены длительность, уровень и окраска.
+- Дом, погода, радио, предметы и шкатулка — монтаж записей из Sonniss GDC 2026 (условия выше).
+  Использованы в том числе Jake Fielding, InMotionAudio, 344 Audio, SoundBits, The Noisery, Epic Stock Media, Sonic Bat.
+  Записи обрезаны, отфильтрованы и сведены для игры. Менялись высота, громкость и переходы на стыках.
+  На первом этаже дорожки show0–2, record и tv_scream заменяют одноимённые старые версии из audio/living.

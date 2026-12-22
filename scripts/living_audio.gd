@@ -1,72 +1,93 @@
 extends Node
 ## Звуки зала живут на отдельной шине. Остальной дом затихает только на порогах.
 const BANK := {
-	"tv_scream": preload("res://audio/living/tv_scream.wav"),
-	"air": preload("res://audio/living/air.wav"),
-	"board0": preload("res://audio/living/board0.wav"),
-	"board1": preload("res://audio/living/board1.wav"),
-	"board2": preload("res://audio/living/board2.wav"),
+	"hinge": preload("res://audio/creak.wav"),
+	"tv_scream": preload("res://audio/floor1/tv_scream.wav"),
+	"air": preload("res://audio/floor1/air.wav"),
+	"board0": preload("res://audio/floor1/board0.wav"),
+	"board1": preload("res://audio/floor1/board1.wav"),
+	"board2": preload("res://audio/floor1/board2.wav"),
 	"book0": preload("res://audio/living/book0.wav"),
 	"book1": preload("res://audio/living/book1.wav"),
-	"break": preload("res://audio/living/break.wav"),
+	"break": preload("res://audio/floor1/break.wav"),
 	"breath0": preload("res://audio/living/breath0.wav"),
 	"breath1": preload("res://audio/living/breath1.wav"),
-	"cabinet": preload("res://audio/living/cabinet.wav"),
+	"cabinet": preload("res://audio/floor1/cabinet.wav"),
 	"chain": preload("res://audio/living/chain.wav"),
-	"clink": preload("res://audio/living/clink.wav"),
-	"crt_dial": preload("res://audio/living/crt_dial.wav"),
-	"crt_hum": preload("res://audio/living/crt_hum.wav"),
-	"crt_power": preload("res://audio/living/crt_power.wav"),
-	"crt_snow": preload("res://audio/living/crt_snow.wav"),
-	"curtain": preload("res://audio/living/curtain.wav"),
-	"door": preload("res://audio/living/door.wav"),
+	"clink": preload("res://audio/floor1/clink.wav"),
+	"crt_dial": preload("res://audio/floor1/crt_dial.wav"),
+	"crt_hum": preload("res://audio/floor1/crt_hum.wav"),
+	"crt_power": preload("res://audio/floor1/crt_power.wav"),
+	"crt_snow": preload("res://audio/floor1/crt_snow.wav"),
+	"curtain": preload("res://audio/floor1/curtain.wav"),
+	"door": preload("res://audio/floor1/door.wav"),
 	"drag": preload("res://audio/living/drag.wav"),
 	"drawer": preload("res://audio/living/drawer.wav"),
 	"ear0": preload("res://audio/living/ear0.wav"),
 	"ear1": preload("res://audio/living/ear1.wav"),
-	"floor0": preload("res://audio/living/floor0.wav"),
-	"floor1": preload("res://audio/living/floor1.wav"),
-	"floor2": preload("res://audio/living/floor2.wav"),
-	"floor3": preload("res://audio/living/floor3.wav"),
+	"floor0": preload("res://audio/floor1/floor0.wav"),
+	"floor1": preload("res://audio/floor1/floor1.wav"),
+	"floor2": preload("res://audio/floor1/floor2.wav"),
+	"floor3": preload("res://audio/floor1/floor3.wav"),
 	"hang": preload("res://audio/living/hang.wav"),
-	"key": preload("res://audio/living/key.wav"),
-	"latch": preload("res://audio/living/latch.wav"),
-	"paper0": preload("res://audio/living/paper0.wav"),
-	"paper1": preload("res://audio/living/paper1.wav"),
-	"paper2": preload("res://audio/living/paper2.wav"),
+	"key": preload("res://audio/floor1/key.wav"),
+	"latch": preload("res://audio/floor1/latch.wav"),
+	"paper0": preload("res://audio/floor1/paper0.wav"),
+	"paper1": preload("res://audio/floor1/paper1.wav"),
+	"paper2": preload("res://audio/floor1/paper2.wav"),
 	"pickup": preload("res://audio/living/pickup.wav"),
-	"pile0": preload("res://audio/living/pile0.wav"),
-	"pile1": preload("res://audio/living/pile1.wav"),
-	"pile2": preload("res://audio/living/pile2.wav"),
-	"pile3": preload("res://audio/living/pile3.wav"),
-	"pipe": preload("res://audio/living/pipe.wav"),
-	"pulse": preload("res://audio/living/pulse.wav"),
-	"rain": preload("res://audio/living/rain.wav"),
-	"record": preload("res://audio/living/record.wav"),
-	"return": preload("res://audio/living/return.wav"),
-	"ring": preload("res://audio/living/ring.wav"),
-	"rupture": preload("res://audio/living/rupture.wav"),
-	"settle": preload("res://audio/living/settle.wav"),
-	"shade": preload("res://audio/living/shade.wav"),
-	"show0": preload("res://audio/living/show0.wav"),
-	"show1": preload("res://audio/living/show1.wav"),
-	"show2": preload("res://audio/living/show2.wav"),
-	"sigh": preload("res://audio/living/sigh.wav"),
-	"skid": preload("res://audio/living/skid.wav"),
+	"pile0": preload("res://audio/floor1/pile0.wav"),
+	"pile1": preload("res://audio/floor1/pile1.wav"),
+	"pile2": preload("res://audio/floor1/pile2.wav"),
+	"pile3": preload("res://audio/floor1/pile3.wav"),
+	"pipe": preload("res://audio/floor1/pipe.wav"),
+	"pulse": preload("res://audio/floor1/pulse.wav"),
+	"rain": preload("res://audio/floor1/rain.wav"),
+	"record": preload("res://audio/floor1/record.wav"),
+	"return": preload("res://audio/floor1/return.wav"),
+	"ring": preload("res://audio/floor1/ring.wav"),
+	"rupture": preload("res://audio/floor1/rupture.wav"),
+	"settle": preload("res://audio/floor1/settle.wav"),
+	"shade": preload("res://audio/floor1/shade.wav"),
+	"show0": preload("res://audio/floor1/show0.wav"),
+	"show1": preload("res://audio/floor1/show1.wav"),
+	"show2": preload("res://audio/floor1/show2.wav"),
+	"sigh": preload("res://audio/floor1/sigh.wav"),
+	"skid": preload("res://audio/floor1/skid.wav"),
 	"spindle": preload("res://audio/living/spindle.wav"),
-	"sputter": preload("res://audio/living/sputter.wav"),
-	"swell": preload("res://audio/living/swell.wav"),
-	"switch": preload("res://audio/living/switch.wav"),
-	"tap0": preload("res://audio/living/tap0.wav"),
-	"tap1": preload("res://audio/living/tap1.wav"),
-	"tap2": preload("res://audio/living/tap2.wav"),
-	"tick0": preload("res://audio/living/tick0.wav"),
-	"tick1": preload("res://audio/living/tick1.wav"),
-	"trees": preload("res://audio/living/trees.wav"),
-	"turn0": preload("res://audio/living/turn0.wav"),
-	"turn1": preload("res://audio/living/turn1.wav"),
-	"turn2": preload("res://audio/living/turn2.wav"),
-	"wire": preload("res://audio/living/wire.wav"),
+	"sputter": preload("res://audio/floor1/sputter.wav"),
+	"swell": preload("res://audio/floor1/swell.wav"),
+	"switch": preload("res://audio/floor1/switch.wav"),
+	"tap0": preload("res://audio/floor1/tap0.wav"),
+	"tap1": preload("res://audio/floor1/tap1.wav"),
+	"tap2": preload("res://audio/floor1/tap2.wav"),
+	"tick0": preload("res://audio/floor1/tick0.wav"),
+	"tick1": preload("res://audio/floor1/tick1.wav"),
+	"trees": preload("res://audio/floor1/trees.wav"),
+	"turn0": preload("res://audio/floor1/turn0.wav"),
+	"turn1": preload("res://audio/floor1/turn1.wav"),
+	"turn2": preload("res://audio/floor1/turn2.wav"),
+	"wire": preload("res://audio/floor1/wire.wav"),
+	"bang": preload("res://audio/floor1/bang.wav"),
+	"buzz": preload("res://audio/floor1/buzz.wav"),
+	"cloth": preload("res://audio/floor1/cloth.wav"),
+	"creep": preload("res://audio/floor1/creep.wav"),
+	"eaves": preload("res://audio/floor1/eaves.wav"),
+	"inside": preload("res://audio/floor1/inside.wav"),
+	"note0": preload("res://audio/floor1/note0.wav"),
+	"note1": preload("res://audio/floor1/note1.wav"),
+	"note2": preload("res://audio/floor1/note2.wav"),
+	"note3": preload("res://audio/floor1/note3.wav"),
+	"note4": preload("res://audio/floor1/note4.wav"),
+	"nursery": preload("res://audio/floor1/nursery.wav"),
+	"passage": preload("res://audio/floor1/passage.wav"),
+	"squeak": preload("res://audio/floor1/squeak.wav"),
+	"step0": preload("res://audio/floor1/step0.wav"),
+	"step1": preload("res://audio/floor1/step1.wav"),
+	"step2": preload("res://audio/floor1/step2.wav"),
+	"step3": preload("res://audio/floor1/step3.wav"),
+	"thump": preload("res://audio/floor1/thump.wav"),
+	"thunder": preload("res://audio/floor1/thunder.wav"),
 }
 var level: Node
 var legacy_bus: StringName
@@ -98,6 +119,142 @@ var reverb: AudioEffectReverb
 var wet := 0.0
 
 
+# Общее ненаправленное поле остаётся слышно у дверей. Местные источники
+# привязаны к стенам и окнам, а не к повороту головы.
+var room_tone: AudioStreamPlayer
+var corridor_beds: Array[AudioStreamPlayer3D] = []
+var nursery_beds: Array[AudioStreamPlayer3D] = []
+var floor_active := false
+var quiet_db := 0.0
+var next_detail := 12.0
+var next_storm := 36.0
+
+
+func first_floor() -> bool:
+	return level.phase in ["intro", "hall", "key", "door", "corridor", "nursery"]
+
+
+func _setup_floor() -> void:
+	room_tone = AudioStreamPlayer.new()
+	room_tone.stream = _loop(BANK["inside"])
+	room_tone.volume_db = -24
+	add_child(room_tone)
+	corridor_beds = [
+		emitter("passage", Vector3(-1.42,2.23,-9.25), -16, 4.1, true),
+		emitter("air", Vector3(1.36,1.6,-15.3), -10, 4.2, true)
+	]
+	nursery_beds = [
+		emitter("nursery", Vector3(-2.46,1.45,-21), -9, 3.2, true),
+		emitter("eaves", Vector3(2.46,1.54,-21.6), -11, 3.2, true)
+	]
+	for bed in corridor_beds + nursery_beds:
+		bed.bus = &"Master"
+		bed.max_distance = 12.0
+		bed.set_meta("base_db",bed.volume_db)
+		bed.volume_db = -80.0
+
+
+func _loop(source: AudioStreamWAV) -> AudioStreamWAV:
+	var sample := source.duplicate() as AudioStreamWAV
+	sample.loop_end = roundi(sample.get_length() * sample.mix_rate)
+	sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	return sample
+
+
+func _set_floor(active: bool) -> void:
+	floor_active = active
+	if active:
+		room_tone.play()
+		level.drone.stop()
+	else:
+		room_tone.stop()
+		for bed in corridor_beds + nursery_beds:
+			bed.stop()
+	# Фон верхних этажей запускается только после перехода из детской.
+	for layer in level.amb_layers.values():
+		if active:
+			layer.stop()
+		elif not layer.playing:
+			layer.play()
+
+
+func _beds(group: Array[AudioStreamPlayer3D], gain: float) -> void:
+	for bed in group:
+		if gain < 0.0001:
+			if bed.playing:
+				bed.stop()
+			continue
+		bed.volume_db = float(bed.get_meta("base_db")) + linear_to_db(gain) - quiet_db
+		if not bed.playing:
+			bed.play(rng.randf() * bed.stream.get_length())
+
+
+func _floor_mix(delta: float) -> void:
+	var z: float = level.player.global_position.z
+	var back := smoothstep(4.6,8.2,-z)
+	var child := smoothstep(16.0,19.9,-z)
+	var boxed: bool = level.phase == "nursery" and (level.nursery.solved or level.nursery.hiding)
+	var listening: bool = level.busy or level.inv.is_open or level.note_panel.visible or level.tv_scare \
+		or level.haunts.phone_state == "ringing" or phone_active or level.nursery.viewer.visible
+	var still: bool = level.events.has("wait_turn") and not level.events.has("turn_done")
+	var target := 15.0 if boxed or still else (7.0 if listening else 0.0)
+	quiet_db = move_toward(quiet_db,target,delta*(18.0 if target > quiet_db else 5.0))
+	room_tone.volume_db = -20.0 - quiet_db
+	_beds(corridor_beds,sin(back*PI*0.5)*cos(child*PI*0.5))
+	_beds(nursery_beds,sin(child*PI*0.5))
+	if listening or still or boxed or not level.quiet_for(6.0) or level.msg_timer > 0.0 \
+			or level.nursery.dancing or not level.haunts.armed.is_empty():
+		return
+	next_storm -= delta
+	if next_storm <= 0.0:
+		next_storm = rng.randf_range(49.0,88.0)
+		next_detail = maxf(next_detail,11.0)
+		next_house = maxf(next_house,11.0)
+		var storm := near("thunder",-14.0,rng.randf_range(0.93,1.02))
+		storm.bus = &"Master"
+		return
+	# Дальние события у входа, в узком коридоре и детской. В зале работает _house.
+	if z < 0.6 and z > -7.0:
+		return
+	next_detail -= delta
+	if next_detail > 0.0:
+		return
+	next_detail = rng.randf_range(12.0,23.0)
+	var id := int(variant("detail",3).right(1))
+	var position: Vector3
+	var key: String
+	if z >= 0.6:
+		position = [Vector3(-1.3,2.6,2.4),Vector3(0,0.25,5.95),Vector3(1.3,1.6,3.4)][id]
+		key = ["board2","step1","curtain"][id]
+	elif z > -18.0:
+		position = [Vector3(-1.4,1.45,z-1),Vector3(1.3,2.62,z+1),Vector3(0,0.1,-17.9)][id]
+		key = ["creep","board1","step2"][id]
+	else:
+		position = [Vector3(1.55,0.5,-23),Vector3(-2.2,1.6,-21),Vector3(-1.2,0.15,-22.6)][id]
+		key = ["board0","curtain","cloth"][id]
+	var cue := at(key,position,-12.5,rng.randf_range(0.87,1.0))
+	cue.bus = &"Master"
+
+
+# Только для первого этажа. Остальные главы используют прежнюю библиотеку.
+const CUES := {
+	"click":"switch", "pickup":"key", "glass":"break", "clink":"clink",
+	"whoosh":"shade", "sheet_rustle":"curtain", "girl_appear":"sigh",
+	"door":"door", "drag":"drag", "squeak":"squeak", "bang":"bang",
+	"thump":"thump", "buzz":"buzz", "beam_creak":"settle", "scream_mask":"tv_scream",
+	"mb_note0":"note0", "mb_note1":"note1", "mb_note2":"note2", "mb_note3":"note3", "mb_note4":"note4",
+	"step0":"step0", "step1":"step1", "step2":"step2", "step3":"step3"
+}
+
+
+func recording(key: String) -> AudioStream:
+	match key:
+		"knock": return BANK[variant("tap",3)]
+		"page": return BANK[variant("paper",3)]
+		"creak": return BANK[variant("board",3)]
+	return BANK.get(CUES.get(key,""))
+
+
 func setup(l: Node) -> void:
 	level = l
 	rng.randomize()
@@ -112,13 +269,15 @@ func setup(l: Node) -> void:
 	dial = emitter("crt_dial", tv, -8, 1.35)
 	power = emitter("crt_power", tv, -7, 1.35)
 	show = emitter("show0", tv, -8, 1.65)
+	show.max_db = -6.0
 	loops = [
 		emitter("trees", Vector3(-2.76, 1.5, -0.77), -14, 2.6, true),
 		emitter("rain", Vector3(2.74, 1.5, -5.2), -15, 2.5, true),
-		emitter("air", Vector3(0.0, 2.6, -2.2), -19, 4.0, true),
+		emitter("air", Vector3(0.0, 2.6, -2.2), -11, 4.0, true),
 	]
 	for bed in loops:
 		bed.set_meta("base_db", bed.volume_db)
+	_setup_floor()
 	_mix(_weight())
 
 
@@ -136,10 +295,10 @@ func _route(node: Node) -> void:
 
 func _weight() -> float:
 	var p: Vector3 = level.player.global_position
-	if absf(p.x) > 3.1 or p.y < -0.4 or p.y > 3.0:
+	if not first_floor() or absf(p.x) > 3.1 or p.y < -0.4 or p.y > 3.0:
 		return 0.0
 	# Оба помещения первого этапа используют один микс. Старый дом слышен только дальше.
-	return smoothstep(-6.95, -6.0, p.z) * (1.0 - smoothstep(6.0, 6.95, p.z))
+	return smoothstep(-8.2, -4.6, p.z) * (1.0 - smoothstep(6.0, 6.95, p.z))
 
 
 func hall_blend() -> float:
@@ -189,10 +348,7 @@ func emitter(key: String, pos: Vector3, db: float, radius := 2.0, looping := fal
 	a.bus = room_bus
 	a.stream = BANK[key]
 	if looping:
-		var sample := a.stream.duplicate() as AudioStreamWAV
-		sample.loop_end = roundi(sample.get_length() * sample.mix_rate)
-		sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		a.stream = sample
+		a.stream = _loop(a.stream)
 	a.unit_size = radius
 	a.max_distance = 8.6
 	a.max_db = db + 3.0
@@ -223,6 +379,14 @@ func near(key: String, db: float, pitch := 1.0) -> AudioStreamPlayer:
 	return a
 
 
+func open_door(pos: Vector3, speed: float) -> void:
+	# Не обрываем скрип при пересечении порога.
+	var bolt := at("latch",pos,-10.0,speed)
+	bolt.bus = &"Master"
+	var hinge := at("hinge",pos,-14.0,speed)
+	hinge.bus = &"Master"
+
+
 func switch(on: bool) -> void:
 	power.pitch_scale = 1.0 if on else 0.86
 	power.play()
@@ -249,17 +413,14 @@ func _update_tv(delta: float) -> void:
 		show.stop()
 		if show_id >= 0:
 			# Смена канала сбрасывает восьмисекундную петлю вместе с видео.
-			var sample := BANK["show%d" % show_id].duplicate() as AudioStreamWAV
-			sample.loop_end = roundi(sample.get_length() * sample.mix_rate)
-			sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			show.stream = sample
+			show.stream = _loop(BANK["show%d" % show_id])
 			show.play()
 	boost = maxf(0.0, boost - delta)
 	var target := -34.0 if show_id >= 0 else (-9.0 if boost > 0.0 else -14.0)
 	if level.tv_scare:
 		target = -60.0
 	snow.volume_db = move_toward(snow.volume_db, target - 7.0 * focus, delta * 320.0)
-	show.volume_db = -8.0 - 9.0 * focus
+	show.volume_db = (-11.0 if show_id == 0 else -6.5) - 9.0 * focus
 
 
 func step() -> void:
@@ -267,13 +428,18 @@ func step() -> void:
 	var rug: Node3D = level.get_node("Rug")
 	var p := rug.to_local(player.global_position)
 	var soft := absf(p.x) < 1.27 and absf(p.z) < 0.82
+	var pos := player.global_position
+	if pos.z < -6.0:
+		soft = absf(pos.x-0.2) < 0.62 and absf(pos.z+21.0) < 0.98
 	var running := player.velocity.length() > 2.35
 	var pitch := rng.randf_range(0.96,1.05) * (1.06 if running else 1.0)
 	var db := (-9.0 if running else -12.0) - (3.0 if soft else 0.0)
-	near(variant("pile" if soft else "floor", 4), db + rng.randf_range(-1.1, 0.7), pitch)
+	var foot := near(variant("pile" if soft else "floor", 4), db + rng.randf_range(-1.1, 0.7), pitch)
+	foot.bus = &"Master"
 	if not soft and level.time_now > next_board and rng.randf() < 0.16:
 		next_board = level.time_now + 4.0
-		at(variant("board",3), player.global_position, -15, rng.randf_range(0.88,1.08))
+		var wood := at(variant("board",3), pos, -15, rng.randf_range(0.88,1.08))
+		wood.bus = &"Master"
 
 
 func paper() -> void:
@@ -366,7 +532,12 @@ func _can_approach(rear: Vector3, origin: Vector3) -> bool:
 
 
 func _process(delta: float) -> void:
+	var active := first_floor()
+	if active != floor_active:
+		_set_floor(active)
 	_mix(_weight())
+	if active:
+		_floor_mix(delta)
 	if attenuation <= 0.0:
 		return
 	_track_breath(delta)

@@ -3,17 +3,17 @@ extends Node
 const DOOR := Vector3(0,1.28,5.88)
 const FUSE := Vector3(-1.09,1.62,5.67)
 const BANK := {
-	"landing":preload("res://audio/foyer/landing.wav"),
-	"rafters":preload("res://audio/foyer/rafters.wav"),
-	"filament":preload("res://audio/foyer/filament.wav"),
+	"landing":preload("res://audio/floor1/landing.wav"),
+	"rafters":preload("res://audio/floor1/rafters.wav"),
+	"filament":preload("res://audio/floor1/filament.wav"),
 	"short":preload("res://audio/foyer/short.wav"),
-	"fuse":preload("res://audio/foyer/fuse.wav"),
-	"knock0":preload("res://audio/foyer/knock0.wav"),
-	"knock1":preload("res://audio/foyer/knock1.wav"),
-	"knock2":preload("res://audio/foyer/knock2.wav"),
-	"bolt":preload("res://audio/foyer/bolt.wav"),
+	"fuse":preload("res://audio/floor1/fuse.wav"),
+	"knock0":preload("res://audio/floor1/knock0.wav"),
+	"knock1":preload("res://audio/floor1/knock1.wav"),
+	"knock2":preload("res://audio/floor1/knock2.wav"),
+	"bolt":preload("res://audio/floor1/bolt.wav"),
 	"plaster":preload("res://audio/foyer/plaster.wav"),
-	"fall":preload("res://audio/foyer/fall.wav")
+	"fall":preload("res://audio/floor1/fall.wav")
 }
 var level: Node
 var audio: Node
@@ -65,12 +65,12 @@ func mix(power: float) -> void:
 		if wire.playing:
 			wire.stop()
 	else:
-		wire.volume_db = -20-23*(1.0-power)
+		wire.volume_db = -13-23*(1.0-power)
 	var hush := 5.0 if level.note_panel.visible or level.inv.is_open or level.busy else 0.0
 	hush_db = move_toward(hush_db,hush,get_process_delta_time()*12.0)
 	# Отдельные источники за дверью продолжают звучать и за порогом.
 	var fade := linear_to_db(maxf(0.001, sin(audio.hall_blend()*PI*0.5)))
-	rain.volume_db = -11.5-hush_db+fade
+	rain.volume_db = -10.0-hush_db+fade
 	roof.volume_db = -17.0-hush_db+fade
 
 

@@ -410,7 +410,10 @@ func _note(k: int, pitch := 1.0, db := -2.0) -> void:
 	var a := AudioStreamPlayer3D.new()
 	a.stream = L._stream("mb_note%d" % k)
 	a.pitch_scale = pitch
-	a.volume_db = db
+	# Вблизи шкатулки сохраняем разницу между фоном и нажатием клавиши.
+	a.unit_size = 2.8
+	a.volume_db = db - 4.0
+	a.max_db = a.volume_db + 1.0
 	L.add_child(a)
 	a.global_position = L.get_node("MusicBox").global_position
 	a.finished.connect(a.queue_free)
