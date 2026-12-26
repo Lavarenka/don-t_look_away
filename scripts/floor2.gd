@@ -22,6 +22,7 @@ const DOORS := {
 	"f_anya": [Vector3(HX1 - 0.12, Y2 + 1.0, (HZ0 + HZ1) / 2), "LVL_72"],
 }
 
+var album: Node3D
 var look := preload("res://scripts/floor2_look.gd").new()
 var L: Node
 var pivot: Node3D
@@ -91,6 +92,8 @@ func _sign(key: String, pos: Vector3, yaw: float, col: Color, px: float, paper: 
 
 
 func target_ok(id: String) -> bool:
+	if id.begins_with("f_print_"):
+		return L.phase == "floor2" and not L.busy and album != null and album.available(id)
 	if id == "f_bath" and L.bath.unlocked:
 		return false
 	if id == "f_bed" and L.bedroom.unlocked:
@@ -99,6 +102,9 @@ func target_ok(id: String) -> bool:
 
 
 func interact(id: String) -> void:
+	if id.begins_with("f_print_"):
+		if target_ok(id): album.inspect(id)
+		return
 	if not DOORS.has(id):
 		return
 	if id == "f_bed" and await L.bedroom.try_open():
@@ -167,8 +173,16 @@ func _step(i: int, to: Vector3, pitch: float) -> void:
 	await tw.finished
 
 
-func descend() -> void:
+func _enter_hall() -> void:
 	look.enter()
+	if not album:
+		album = preload("res://scripts/witness.gd").new()
+		look.add_child(album)
+		album.setup(L)
+
+
+func descend() -> void:
+	_enter_hall()
 	var p = L.player
 	L.busy = true
 	p.frozen = true
@@ -246,7 +260,7 @@ func _start_floor() -> void:
 
 ## Меню «Главы» → 5: сразу в холл второго этажа.
 func enter_direct() -> void:
-	look.enter()
+	_enter_hall()
 	var p = L.player
 	var env: Environment = L.get_node("WorldEnvironment").environment
 	env.volumetric_fog_density = 0.018

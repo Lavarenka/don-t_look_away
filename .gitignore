@@ -2459,3 +2459,11 @@
 !/textures/pbr/plastered_wall_04_*_2k.jpg.import
 !/textures/pbr/old_wooden_floor_01_*_2k.jpg
 !/textures/pbr/old_wooden_floor_01_*_2k.jpg.import
+
+# Witness photographs
+!/scripts/witness.gd
+!/scripts/witness.gd.uid
+!/shaders/f2_print.gdshaderinc
+!/shaders/f2_print.gdshaderinc.uid
+!/textures/witness/*.jpg
+!/textures/witness/*.jpg.import
