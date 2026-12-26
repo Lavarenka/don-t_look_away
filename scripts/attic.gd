@@ -12,6 +12,7 @@ const POSE_LIST := ["stand", "tilt", "point", "reach", "slump", "twist"]
 const ZONES := [Rect2(-3.6, -38.0, 2.9, 7.4), Rect2(0.7, -38.0, 2.9, 7.4), Rect2(-3.2, -40.9, 6.4, 2.6)]   ## x, z, ширина, глубина
 const MIN_GAP := 1.8          ## не ближе друг к другу
 const MIN_PLAYER := 2.3       ## не ближе к игроку
+var chase := preload("res://scripts/attic_chase.gd").new()
 var men := []                 # {q, cool, stare, zone, pose}
 var next_snd := 6.0           ## когда следующий звук чердака
 ## Жуть без скримеров: каждое событие — один раз, в случайном порядке, когда игрок в подходящем месте.
@@ -42,7 +43,7 @@ func _setup_men() -> void:
 		var q = MQ.new(n)
 		preload("res://scripts/porcelain.gd").fit(q.sk,q.idx["Head"],i)
 		q.set_pose(start[i])
-		men.append({"q": q, "body": body, "cool": randf_range(6.0, 10.0), "stare": 0.0, "zone": ZONES[i], "pose": start[i]})
+		men.append({"home": n.global_transform, "home_pose": start[i], "q": q, "body": body, "cool": randf_range(6.0, 10.0), "stare": 0.0, "zone": ZONES[i], "pose": start[i]})
 
 
 ## Видит ли игрок точку (в поле зрения камеры).
@@ -323,6 +324,10 @@ func _process(delta: float) -> void:
 	_update_carry()
 	if L.busy or viewer.visible or L.inv.is_open:
 		return
+	if chase.active():
+		chase.tick(delta)
+		return
+	chase.restore_clear()
 	_attic_events(delta)
 	if not solved and next_ev > 4.0:
 		_attic_sounds(delta)
@@ -340,6 +345,7 @@ func _process(delta: float) -> void:
 	for m in men:
 		var q = m.q
 		var n: Node3D = q.node
+		if not n.visible: continue
 		var chest := n.global_position + Vector3(0, 1.4, 0)
 		var dist := Vector2(n.global_position.x - p.global_position.x, n.global_position.z - p.global_position.z).length()
 		var seen := _seen(chest)
@@ -469,6 +475,7 @@ func _ready() -> void:
 	look.setup(L)
 	_gaze.append(look.shard_thread(1 << 10))
 	add_child(audio)
+	add_child(chase)
 
 
 ## Старый лён (текстура сгенерирована gen_linen.py): tint — оттенок, tile — размер плитки в метрах.
@@ -636,7 +643,7 @@ func target_ok(id: String) -> bool:
 		var it := id.trim_prefix("a_take_")
 		return (origin[it] as Node3D).visible
 	if id.begins_with("a_form"):
-		return not dressed.has(int(id.right(1))) and not solved
+		return not dressed.has(int(id.right(1))) and not solved and not _last_blocked()
 	if id == "a_board":
 		return false                      # ключа больше нет — люк открывается сам
 	if id == "a_trunk":
@@ -819,7 +826,12 @@ func _update_carry() -> void:
 			L.extra_hints["a_form%d" % i] = ["INV_WEAR", ITEM_KEY[carry]] if carry != "" else "LVL_48"
 
 
+func _last_blocked() -> bool:
+	return dressed.size() == WEAR.size()-1 and chase.active()
+
+
 func _dress(i: int) -> void:
+	if _last_blocked() or dressed.has(i) or solved: return
 	var form: Node3D = L.get_node("Attic/PForm%d" % i)
 	if carry == "":
 		var any := false
@@ -840,134 +852,17 @@ func _dress(i: int) -> void:
 	dressed[i] = true
 	L.inv.remove("att_" + carry.to_lower())
 	carry = ""
-	if BEHIND_SCARE and dressed.size() == 2 and not _behind_done:
-		await _behind_scare(form)
+	if dressed.size() == 2:
+		chase.start(L, men)
+	if _last_blocked() and chase.stage == chase.Stage.WATCH:
+		L._say("Something fell behind me..." if TranslationServer.get_locale().begins_with("en") else "Кажется, за спиной что-то упало…", 2.8)
 	if dressed.size() == WEAR.size():
 		_finale()
 
 
-# ---------------- скример «Пока одеваешь» ----------------
-## На второй правильно надетой вещи: пока возишься с манекеном, гаснет свет, за спиной — дыхание.
-## Оборачиваешься — вплотную стоит человек-манекен; голова с хрустом проворачивается, и он бросается в лицо.
-## Откатить: BEHIND_SCARE = false.
-const BEHIND_SCARE := true
-var _behind_done := false
-
-
-func _behind_scare(form: Node3D) -> void:
-	_behind_done = true
-	if men.is_empty():
-		return
-	var p = L.player
-	L.busy = true
-	await get_tree().create_timer(0.6).timeout
-	# свет гаснет «сам», фонарь не включить
-	var ws: float = p.walk_speed
-	var rs: float = p.run_speed
-	p.light_on = false
-	p.light_locked = true
-	look.blackout(true)
-	L._sfx3d("click", p.cam.global_position + p.forward() * 0.3, -4.0, 0.7)
-	L.drone.stop()
-	await get_tree().create_timer(0.9).timeout
-	# ближайший манекен — прямо за спиной, лицом к тебе, руки вперёд
-	var m: Dictionary = men[0]
-	var best := INF
-	for c in men:
-		var d: float = (c.q.node as Node3D).global_position.distance_to(p.global_position)
-		if d < best:
-			best = d
-			m = c
-	var n: Node3D = m.q.node
-	var fw: Vector3 = p.forward()
-	fw.y = 0.0
-	fw = fw.normalized()
-	(m.body as StaticBody3D).process_mode = Node.PROCESS_MODE_DISABLED
-	var back: Vector3 = p.global_position - fw * 0.8
-	n.global_position = Vector3(back.x, 0.0, back.z)
-	n.rotation.y = atan2(fw.x, fw.z)            # лицом к игроку
-	m.q.set_pose("cocked")
-	m.q.yaw = 1.0                               # голова свёрнута набок — до поворота
-	m.q.pitch = 0.11
-	m.q._apply_head()
-	m.cool = 99999.0
-	# дыхание за спиной, сердце; можно только крутить головой
-	p.walk_speed = 0.0
-	p.run_speed = 0.0
-	var breathing := audio.behind(n.global_position + Vector3(0, 1.5, 0))
-	L._sfx("heartbeat", -6.0, 1.1, true)
-	var t := 0.0
-	var turned := false
-	while t < 7.0:
-		await get_tree().process_frame
-		t += get_process_delta_time()
-		var to: Vector3 = n.global_position - p.global_position
-		to.y = 0.0
-		var f: Vector3 = p.forward()
-		f.y = 0.0
-		if f.normalized().dot(to.normalized()) > 0.5:
-			turned = true
-			break
-		if t > 3.5 and int(t * 2.0) % 3 == 0:
-			p.shake = 0.05
-	# обернулся хотя бы наполовину (или не обернулся вовсе) — взгляд сам «дёргается» точно на него:
-	# мышь отключена, камера доворачивается на лицо, чтобы манекен был ровно в центре кадра
-	p.frozen = true
-	audio.silence(breathing)
-	var aim: Vector3 = n.global_position + Vector3(0, 1.61, 0) - p.cam.global_position
-	var y0: float = p.rotation.y
-	var y1: float = atan2(-aim.x, -aim.z)
-	var x0: float = p.head.rotation.x
-	var x1: float = clampf(atan2(aim.y, Vector2(aim.x, aim.z).length()), -1.0, 1.0)
-	var dur := 0.18 if turned else 0.3
-	create_tween().tween_method(func(k: float):
-		p.rotation.y = lerp_angle(y0, y1, k)
-		p.head.rotation.x = lerpf(x0, x1, k), 0.0, 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	await get_tree().create_timer(dur + 0.25).timeout
-	# вспышка фонаря: он вплотную. Голова с хрустом встаёт на место — и бросок
-	p.frozen = true
-	look.blackout(false)
-	p.light_locked = false
-	p.light_on = true
-	p.flicker = 0.0
-	L._sfx3d("neck", n.global_position + Vector3(0, 1.6, 0), -3.0, 1.3, true)      # хруст шеи
-	L._sfx3d("click", n.global_position + Vector3(0, 1.6, 0), 2.0, 0.5, true)
-	m.q.transition("brace", .28, Vector2(.02,.025))
-	await get_tree().create_timer(.49).timeout
-	var cam_p: Vector3 = p.cam.global_position
-	var lunge := Vector3(cam_p.x, 0.0, cam_p.z) - fw * .495
-	m.q.transition("reach", .32)
-	create_tween().tween_property(n, "global_position", lunge, .29).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	L._sfx("scream_demon", -2.0, 0.89, true)
-	L._sfx("bang", -5.0, 0.77, true)
-	p.shake = .65
-	L.red_flash.color.a = .16
-	await get_tree().create_timer(.62).timeout
-	# темнота — и его уже нет на месте
-	L.fade.color.a = 1.0
-	L.red_flash.color.a = 0.0
-	await get_tree().create_timer(0.6).timeout
-	var z: Rect2 = m.zone
-	n.global_position = Vector3(z.position.x + z.size.x * 0.5, 0.0, z.position.y + z.size.y * 0.5)
-	m.pose = "slump"
-	m.stare = 0.0
-	m.q.set_pose("slump")
-	m.q.yaw = 0.0
-	m.q.pitch = 0.0
-	m.q._apply_head()
-	m.cool = randf_range(10.0, 14.0)
-	(m.body as StaticBody3D).process_mode = Node.PROCESS_MODE_INHERIT
-	L._sfx("tinnitus", -15.0, 1.0, true)
-	create_tween().tween_property(L.fade, "color:a", 0.0, 0.8)
-	p.walk_speed = ws
-	p.run_speed = rs
-	p.frozen = false
-	p.flicker = 0.3
-	L.busy = false
-
-
 ## Все одеты: манекены поворачиваются к тайнику, свет гаснет — и они уже вокруг тебя.
 func _finale() -> void:
+	chase.returning.clear()
 	solved = true
 	L.busy = true
 	var p = L.player
@@ -996,6 +891,7 @@ func _finale() -> void:
 		var m: Dictionary = men[k]
 		var a: float = base + offs[k]
 		var n: Node3D = m.q.node
+		n.visible = true
 		n.global_position = Vector3(pp.x + sin(a) * dists[k], 0, pp.z + cos(a) * dists[k])
 		var dir := pp - n.global_position
 		n.rotation.y = atan2(dir.x, dir.z)

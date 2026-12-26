@@ -2443,3 +2443,6 @@
 !/shaders/porcelain.gdshader.uid
 !/textures/mannequin_glaze.png
 !/textures/mannequin_glaze.png.import
+
+!/scripts/attic_chase.gd
+!/scripts/attic_chase.gd.uid

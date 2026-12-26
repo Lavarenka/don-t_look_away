@@ -25,28 +25,6 @@ func recording(key: String) -> AudioStream:
 	return level.living_audio.recording(key)
 
 
-# За спиной. У игрока до семи секунд на поворот, звук не должен
-# идти до конца длинной записи после рывка головы.
-func behind(pos: Vector3) -> AudioStreamPlayer3D:
-	var breath := AudioStreamPlayer3D.new()
-	breath.stream = level._stream("breath_dark")
-	breath.volume_db = -5.
-	breath.max_db = -3.
-	breath.unit_size = .95
-	breath.pitch_scale = .84
-	breath.panning_strength = 1.14
-	add_child(breath)
-	breath.global_position = pos
-	breath.play()
-	return breath
-
-
-func silence(breath: AudioStreamPlayer3D) -> void:
-	var tw := breath.create_tween()
-	tw.tween_property(breath,"volume_db",-56.,.19)
-	tw.tween_callback(breath.queue_free)
-
-
 func _bed(source: AudioStreamWAV, pos: Vector3, db: float, radius: float) -> void:
 	var bed := AudioStreamPlayer3D.new()
 	bed.stream = level.living_audio._loop(source)
@@ -81,7 +59,9 @@ func _process(delta: float) -> void:
 		return
 	var a = level.attic
 	var target := 1.0
-	if a.look.dark:
+	if a.chase.hush():
+		target = .008
+	elif a.look.dark:
 		target = .12
 	elif a.viewer.visible or level.inv.is_open:
 		target = .52

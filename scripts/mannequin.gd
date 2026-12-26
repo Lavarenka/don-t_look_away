@@ -2,6 +2,17 @@ extends RefCounted
 ## Повороты в пространстве модели. Локальная +Z направлена к зрителю.
 const P := "mixamorig1_"
 const POSES := {
+	"limp": [["LeftArm",Vector3.BACK,-61],["RightArm",Vector3.BACK,78],
+		["LeftForeArm",Vector3.RIGHT,-4],["RightForeArm",Vector3.BACK,-13],
+		["RightForeArm",Vector3.RIGHT,-5],["LeftUpLeg",Vector3.RIGHT,-29],
+		["LeftLeg",Vector3.RIGHT,55],["RightUpLeg",Vector3.BACK,-6],
+		["RightFoot",Vector3.UP,-31],["LeftFoot",Vector3.UP,21],
+		["Neck",Vector3.UP,24],["Head",Vector3.UP,36],["Head",Vector3.RIGHT,14]],
+	"tumble": [["LeftArm",Vector3.BACK,-50],["RightArm",Vector3.BACK,65],
+		["LeftForeArm",Vector3.RIGHT,-62],["RightForeArm",Vector3.RIGHT,-45],
+		["LeftUpLeg",Vector3.RIGHT,-46],["LeftLeg",Vector3.RIGHT,64],
+		["RightUpLeg",Vector3.RIGHT,-16],["RightLeg",Vector3.RIGHT,25],
+		["Head",Vector3.UP,23],["Head",Vector3.RIGHT,25]],
 	"stand": [["LeftArm", Vector3.BACK, -83], ["RightArm", Vector3.BACK, 84],
 		["LeftForeArm", Vector3.RIGHT, -15], ["RightForeArm", Vector3.RIGHT, -7],
 		["LeftHand",Vector3.RIGHT,12],["Head",Vector3.BACK,-5]],
@@ -170,3 +181,67 @@ func transition(pose: String, duration: float, look := Vector2.ZERO) -> void:
 
 func moving() -> bool:
 	return motion != null and motion.is_valid()
+
+# Положение суставов и повороты в координатах скелета.
+func _joint(key: String) -> Vector3:
+	return sk.get_bone_global_pose(idx[key]).origin
+
+
+func _aim_bone(key: String, child: String, goal: Vector3) -> void:
+	var b: int = idx[key]
+	var start := _joint(key)
+	var delta := Quaternion((_joint(child)-start).normalized(), (goal-start).normalized())
+	var parent := sk.get_bone_global_pose(sk.get_bone_parent(b)).basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(b, (parent.inverse()*delta*parent*sk.get_bone_pose_rotation(b)).normalized())
+
+
+# Сгибаем локоть или колено в сторону pole, не растягивая кость.
+func _limb(a: String, b: String, c: String, goal: Vector3, pole: Vector3) -> void:
+	var origin := _joint(a)
+	var l1 := origin.distance_to(_joint(b))
+	var l2 := _joint(b).distance_to(_joint(c))
+	var axis := origin.direction_to(goal)
+	var d := clampf(origin.distance_to(goal),absf(l1-l2)+.001,l1+l2-.001)
+	var along := (d*d+l1*l1-l2*l2)/(2.*d)
+	var bend := (pole-axis*pole.dot(axis)).normalized()
+	_aim_bone(a,b,origin+axis*along+bend*sqrt(maxf(0.,l1*l1-along*along)))
+	_aim_bone(b,c,goal)
+
+
+# Первая часть шага — опора на доски, затем перенос с подъёмом.
+func _stride(phase: float) -> Vector2:
+	var u := fposmod(phase,1.)
+	if u < .31:
+		return Vector2(.27-u*1.74,0.)
+	var t := (u-.31)/.69
+	return Vector2(lerpf(-.27,.27,smoothstep(0.,1.,t)),sin(t*PI))
+
+
+func crawl(phase: float, weight: float, lift: float) -> void:
+	var old := []
+	if weight < 1.:
+		for i in sk.get_bone_count(): old.append(sk.get_bone_pose_rotation(i))
+	sk.reset_bone_poses()
+	var beat := sin(TAU*phase)
+	var bob := sin(TAU*phase*2.)
+	_rot("Spine",Vector3.RIGHT,79.)
+	_rot("Spine1",Vector3.RIGHT,19.)
+	_rot("Spine2",Vector3.RIGHT,6.+bob*3.)
+	_rot("Spine2",Vector3.BACK,beat*7.)
+	_rot("Neck",Vector3.RIGHT,-32.*lift)
+	_rot("Head",Vector3.RIGHT,-(85.+bob*4.)*lift)
+	_rot("Head",Vector3.BACK,-12.+beat*6.)
+	for sign_x in [1.,-1.]:
+		var side: String = "Left" if sign_x > 0 else "Right"
+		var t := phase + (0. if sign_x > 0 else .5)
+		var hand := _stride(t)
+		var foot := _stride(t+.53)
+		var wrist := Vector3(sign_x*(.275+.09*hand.y),.757-.019*bob+.185*hand.y,.42+hand.x*.91)
+		_limb(side+"Arm",side+"ForeArm",side+"Hand",wrist,Vector3(sign_x*.75,.12,-1.))
+		_aim_bone(side+"Hand",side+"HandMiddle4",_joint(side+"Hand")+Vector3(.025*sign_x,-.138-.036*hand.y,.151))
+		var ankle := Vector3(sign_x*(.19+.13*foot.y),.771-.019*bob+.13*foot.y,-.53+foot.x*.87)
+		_limb(side+"UpLeg",side+"Leg",side+"Foot",ankle,Vector3(sign_x*1.14,-.34,1.))
+		_aim_bone(side+"Foot",side+"ToeBase",ankle+Vector3(0,-.165,.025))
+	if weight < 1.:
+		for i in sk.get_bone_count():
+			sk.set_bone_pose_rotation(i,old[i].slerp(sk.get_bone_pose_rotation(i),weight))
