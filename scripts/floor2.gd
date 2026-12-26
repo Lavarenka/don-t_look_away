@@ -22,6 +22,7 @@ const DOORS := {
 	"f_anya": [Vector3(HX1 - 0.12, Y2 + 1.0, (HZ0 + HZ1) / 2), "LVL_72"],
 }
 
+var look := preload("res://scripts/floor2_look.gd").new()
 var L: Node
 var pivot: Node3D
 var tried := {}
@@ -32,6 +33,8 @@ var bars: Array[ColorRect] = []
 
 func setup(level: Node) -> void:
 	L = level
+	add_child(look)
+	look.setup(level)
 	# дверь мини-холла: полотно из модуля стены → на петлю; второе полотно (с обратной стороны) не нужно
 	pivot = L.get_node("F2LandPivot")
 	var leaf: Node3D = L.get_node("F2DoorLanding/small_door")
@@ -147,7 +150,25 @@ func _move(to: Vector3, yaw: float, pitch: float, t: float) -> void:
 	await tw.finished
 
 
+# Перенос веса с одной ноги на другую без полной остановки на каждой ступени.
+func _step(i: int, to: Vector3, pitch: float) -> void:
+	var p = L.player
+	var start: Vector3 = p.global_position
+	var previous: float = p.head.rotation.x
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var phase := t * PI
+		var sway := sin(phase) * sin(phase)
+		var progress := t - .045 * sin(phase * 2.)
+		p.global_position = start.lerp(to, progress) + Vector3.UP * (.019 * sway)
+		p.head.rotation.x = lerpf(previous, pitch, t) + sway * .009
+		p.head.rotation.z = sway * (.009 if i % 2 == 0 else -.009)
+	, 0., 1., .48)
+	await tw.finished
+
+
 func descend() -> void:
+	look.enter()
 	var p = L.player
 	L.busy = true
 	p.frozen = true
@@ -165,8 +186,8 @@ func descend() -> void:
 	await get_tree().create_timer(1.2).timeout
 	# 2) медленно спускается; ступени скрипят
 	for i in range(1, ST_N + 1):
-		var pos := Vector3(ST_X + sin(i * 1.7) * 0.03, -i * ST_RISE, ST_Z - (i - 0.5) * ST_RUN)
-		var pitch := lerpf(-0.75, -0.35, float(i) / ST_N)
+		var pos := Vector3(ST_X + (.021 if i % 2 == 0 else -.021), -i * ST_RISE, ST_Z - (i - 0.5) * ST_RUN)
+		var pitch := lerpf(-.88, -.34, smoothstep(4., 15., float(i)))
 		if i == 10:
 			# сверху — грохот: крышка люка захлопнулась сама
 			await _move(pos, PI * 0.92, 0.7, 0.7)          # оборачивается и смотрит вверх, на проём
@@ -177,6 +198,7 @@ func descend() -> void:
 			p.shake = 0.8
 			L.attic.audio.stop_roof()
 			L.attic.look.leave()
+			look.slam()
 			L.get_node("WorldEnvironment").environment.volumetric_fog_density = 0.018
 			p.flicker = 0.3
 			await get_tree().create_timer(0.9).timeout
@@ -189,9 +211,12 @@ func descend() -> void:
 			L._sfx3d("creak", pos, -10.0, randf_range(0.9, 1.3))
 		if i == 12:
 			L._sfx3d("whisper", Vector3(ST_X, Y2 + 1.2, LZ0 - 1.0), -6.0, 0.8)
-		await _move(pos, 0.0, pitch, 0.5)
+		await _step(i, pos, pitch)
 	# 3) площадка. Дверь впереди… ручка дёргается — и дверь сама открывается
-	await _move(Vector3(ST_X, Y2, -33.45), 0.0, -0.05, 1.4)
+	# На расстоянии вытянутой руки луч выжигал фактуру досок.
+	var energy: float = p.flash_energy
+	create_tween().tween_property(p,"flash_energy",energy*.25,1.18)
+	await _move(Vector3(ST_X+.04, Y2, -32.98), .085, -.24, 1.4)
 	await get_tree().create_timer(0.8).timeout
 	L._sfx3d("click", Vector3(ST_X, Y2 + 1.0, LZ0), -4.0, 0.7)
 	await get_tree().create_timer(0.6).timeout
@@ -199,7 +224,8 @@ func descend() -> void:
 	create_tween().tween_property(pivot, "rotation:y", 1.6, 3.2).set_trans(Tween.TRANS_SINE)
 	await get_tree().create_timer(2.4).timeout
 	# 4) шаг в холл и взгляд вдоль него — к окну с луной
-	await _move(Vector3(ST_X, Y2, -35.3), 0.0, 0.0, 2.2)
+	create_tween().tween_property(p,"flash_energy",energy,2.6)
+	await _move(Vector3(ST_X-.05, Y2, -35.3), .38, -.07, 2.2)
 	await _move(Vector3(ST_X - 0.3, Y2, -35.45), PI / 2, 0.02, 1.8)
 	L._say("LVL_66", 3.5)
 	_letterbox(false)
@@ -220,6 +246,7 @@ func _start_floor() -> void:
 
 ## Меню «Главы» → 5: сразу в холл второго этажа.
 func enter_direct() -> void:
+	look.enter()
 	var p = L.player
 	var env: Environment = L.get_node("WorldEnvironment").environment
 	env.volumetric_fog_density = 0.018
@@ -238,6 +265,10 @@ func enter_direct() -> void:
 
 # ---------------- жуть в холле ----------------
 func _process(delta: float) -> void:
+	# Вид из открывающегося люка уже должен совпадать с первым кадром спуска.
+	if L and L.phase == "attic" and not look.visible and L.attic.solved:
+		if L.get_node("Attic/Hatch").rotation.z > .001:
+			look.prepare()
 	if L == null or L.phase != "floor2" or L.busy:
 		return
 	var pp: Vector3 = L.player.global_position

@@ -120,6 +120,8 @@ func setup(level: Node, bedroom: Node) -> void:
 	_place_props()
 	_make_hang_spot()
 	_make_mirror()
+	if not B.wall_art:
+		return
 	portrait = preload("res://scripts/vera_portrait.gd").new()
 	add_child(portrait)
 	portrait.setup(L, self)
@@ -598,7 +600,7 @@ func _on_photo_hung() -> void:
 ## Шкаф открылся — картины в коридоре (и вся живопись модели спальни) становятся жуткими:
 ## темнее, грязнее; на каждой фотографии и пейзаже в темноте стоит Аня, у старика выколоты глаза.
 func _creepy_pictures() -> void:
-	if pictures_creepy:
+	if not B.wall_art or pictures_creepy:
 		return
 	pictures_creepy = true
 	var tex: Texture2D = load(CREEPY_PICTURES)

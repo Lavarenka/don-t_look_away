@@ -106,6 +106,9 @@ func _build_room() -> void:
 			n.visible = false          # в файле лежит ещё и «набор» отдельных деталей — он не нужен
 	for mi in room.find_children("*", "MeshInstance3D", true, false):
 		var host: Node = mi.get_parent()
+		if String(mi.name).begins_with("Pic "):
+			mi.hide()
+			continue
 		if not host.visible:
 			continue
 		var solid := true
@@ -138,10 +141,12 @@ func _build_room() -> void:
 	candle_light.position = SINK_CANDLE + Vector3(0, 0.08, -0.05)
 	L.add_child(candle_light)
 	var moon := SpotLight3D.new()
-	moon.light_color = Color(0.5, 0.6, 0.95)
-	moon.light_energy = 3.0
+	moon.light_color = Color(.48, .69, .93)
+	moon.light_volumetric_fog_energy = 1.6
+	moon.light_size = .085
+	moon.light_energy = 6.4
 	moon.spot_range = 7.0
-	moon.spot_angle = 26.0
+	moon.spot_angle = 33.0
 	moon.shadow_enabled = true
 	moon.position = Vector3(2.4, Y2 + 2.3, -41.1)
 	L.add_child(moon)
@@ -152,7 +157,7 @@ func _build_room() -> void:
 	night.mesh = nq
 	var nm := StandardMaterial3D.new()
 	nm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	nm.albedo_color = Color(0.03, 0.045, 0.08)
+	nm.albedo_color = Color(.085, .155, .205)
 	night.material_override = nm
 	night.position = Vector3(1.45, Y2 + 1.4, -41.07)
 	night.rotation.y = -PI / 2

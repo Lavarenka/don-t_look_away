@@ -28,6 +28,7 @@ const VERA_TEST := false    ## ТЕСТ: Вера стоит в спальне �
 
 var L: Node
 var root: Node3D
+var wall_art := "trailer" in OS.get_cmdline_user_args()
 var unlocked := false
 var lamps: Array[OmniLight3D] = []
 var sealed := false         ## игрок вошёл — дверь за ним захлопнулась насмерть
@@ -39,6 +40,10 @@ func setup(level: Node) -> void:
 	root = L.get_node("Bedroom")
 	# стены, пол и мебель — твёрдые; створки дверей получают свои коробки
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		# Оставляем исходную сетку для привязки тайника, без невидимых коллизий.
+		if mi.name == "FrontSide_20" and not wall_art:
+			mi.hide()
+			continue
 		if mi.name.begins_with("FrontSide"):
 			mi.create_trimesh_collision()
 	# двустворчатые двери из модели убраны — вместо них обычные двери, как во всём доме
@@ -170,7 +175,9 @@ func _leaf_body(hinge: Node3D, leaf: MeshInstance3D) -> void:
 func _lights() -> void:
 	for l in LAMPS:
 		var o := OmniLight3D.new()
-		o.light_color = Color(1.0, 0.68, 0.4)
+		o.light_color = Color(1.0, .66, .38)
+		o.light_size = .068
+		o.light_specular = .42
 		o.light_energy = l[1]
 		o.omni_range = l[2]
 		o.omni_attenuation = 1.4
@@ -182,7 +189,7 @@ func _lights() -> void:
 	# (было 0.18 и только в спальне — в погасшей комнате не видно было, куда идти)
 	for f in FILLS:
 		var fill := OmniLight3D.new()
-		fill.light_color = Color(0.45, 0.5, 0.7)
+		fill.light_color = Color(.39, .56, .72)
 		fill.light_energy = f[1]
 		fill.omni_range = f[2]
 		fill.shadow_enabled = false

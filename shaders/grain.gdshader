@@ -8,6 +8,7 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform float red = 0.0;
 uniform float fx = 1.0;
 uniform float living = 0.0;
+uniform float upstairs = 0.0;
 uniform float loft = 0.0;
 uniform float gallery = 0.0;
 uniform float nursery = 0.0;
@@ -26,7 +27,7 @@ void fragment() {
 
 	// хроматическая аберрация: сильнее к краям
 	// В коридоре сохраняем чёткими буквы на боковых стенах даже на периферии.
-	float lens = max(max(loft,nursery), max(living, gallery));
+	float lens = max(upstairs, max(max(loft,nursery), max(living, gallery)));
 	vec2 off = c * (0.004 + 0.022 * r2) * (fx * mix(1.0, 0.18, lens) + red * 1.5);
 	vec3 col;
 	col.r = texture(screen_tex, duv + off).r;
@@ -59,12 +60,16 @@ void fragment() {
 	graded += vec3(0.0,0.009,0.014) * smoothstep(0.015,0.16,l) * (1.0-smoothstep(0.16,0.52,l));
 	col = mix(col,graded,nursery);
 
+	// Холодные полутона и янтарный свет на площадке. Не поднимаем чёрный при отключении света.
+	float mids = smoothstep(0.025,0.18,l) * (1.0-smoothstep(0.18,0.47,l));
+	col *= 1.0 + upstairs * (vec3(0.035,0.085,0.12)*mids + vec3(0.126,0.009,-0.074)*smoothstep(0.29,0.88,l));
+
 	// красная пелена
 	col = mix(col, vec3(l * 1.4, 0.0, 0.0), red * 0.5);
 
 	// зерно и редкое «дыхание» яркости, как у старой камеры
 	float n = hash(uv * 1000.0 + fract(TIME * 37.0) * 17.0);
-	col += (n - 0.5) * (0.04 + 0.05 * fx) * (mix(1.0, 0.36, max(max(loft * 0.94,nursery * 0.92), max(living, gallery * 0.64))) - 0.19 * cinema);
+	col += (n - 0.5) * (0.04 + 0.05 * fx) * (mix(1.0, 0.36, max(upstairs, max(max(loft * 0.94,nursery * 0.92), max(living, gallery * 0.64)))) - 0.19 * cinema);
 	col *= 1.0 + 0.015 * fx * sin(TIME * 23.0) * step(0.97, hash(vec2(floor(TIME * 8.0), 1.0)));
 
 	// за краями искажённого кадра — чёрное

@@ -638,7 +638,7 @@ func _process(delta: float) -> void:
 ## они только переезжают на место, без подгрузок и рывков.
 const REMY := "res://models/player/remy.fbx"
 const MASK := "res://models/ghosts/ghost_mask.glb"
-const SOUNDS := ["door", "scream_cabinet", "cabinet_riser", "cabinet_final", "sting", "attic_thud", "breath_dark", "scratch", "whisper_harsh",
+const SOUNDS := ["door", "scream_cabinet", "cabinet_riser", "cabinet_final", "whisper", "attic_thud", "breath_dark", "scratch", "whisper_harsh",
 	"thump", "scream", "drag", "drone", "giggle", "cabinet_strain", "cabinet_bang", "heartbeat", "whisper_old", "creak", "click",
 	"lock_tick", "lock_click", "lock_turn", "lock_pop", "lock_drop", "lock_jam"]
 var _prepared := false

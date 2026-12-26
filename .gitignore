@@ -2449,3 +2449,13 @@
 
 !/audio/attic_chase/*.wav
 !/audio/attic_chase/*.wav.import
+
+# Second floor
+!/scripts/floor2_look.gd
+!/scripts/floor2_look.gd.uid
+!/shaders/f2_*.gdshader
+!/shaders/f2_*.gdshader.uid
+!/textures/pbr/plastered_wall_04_*_2k.jpg
+!/textures/pbr/plastered_wall_04_*_2k.jpg.import
+!/textures/pbr/old_wooden_floor_01_*_2k.jpg
+!/textures/pbr/old_wooden_floor_01_*_2k.jpg.import

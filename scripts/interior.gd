@@ -73,6 +73,7 @@ const CEIL_SHADER := preload("res://shaders/ceiling.gdshader")
 ## Двери, коробки и окна в прихожей и зале: на какой стене, крашеные или нет.
 ## Входная дверь — тёмные старые доски (лак), межкомнатные коробки и окна — эмаль цвета слоновой кости.
 const WOODWORK := {
+	"F2DoorLanding": 0., "F2DoorAnya": .68, "F2DoorBath": .68, "F2DoorBed": .68, "F2DoorStudy": .68,
 	"FrontDoorWall": 0.0, "Door1Wall": 1.0, "DwHall": 1.0, "DwLiving": 1.0, "WindowW": 1.0, "WindowE": 1.0,
 	"DwCorr": 1.0, "ExitWall": 1.0, "DwNursery": 1.0, "WindowNW": 1.0, "WindowNE": 1.0,
 }
@@ -107,14 +108,24 @@ func _aged(src: Material, paint: float, handle_local := Vector3(0, -10, 0), seed
 	return m
 
 
-func _retex(mi: MeshInstance3D, paint: float, handle_local := Vector3(0, -10, 0)) -> void:
+func _retex(mi: MeshInstance3D, paint: float, handle_local := Vector3(0, -10, 0), floor_y := 0.) -> void:
 	if mi.mesh == null:
 		return
 	for s in mi.mesh.get_surface_count():
 		var src := mi.get_active_material(s)
 		if src is ShaderMaterial:
 			continue
-		mi.set_surface_override_material(s, _aged(src, paint, handle_local, mi.global_position.x * 3.1 + mi.global_position.z))
+		var material := _aged(src, paint, handle_local, mi.global_position.x * 3.1 + mi.global_position.z)
+		if material is ShaderMaterial:
+			material.set_shader_parameter("floor_y",floor_y)
+			if floor_y < -3. and paint > 0.:
+				var center := (mi.global_transform * mi.get_aabb()).get_center()
+				var tint := Color("878875")  # старая оливковая эмаль
+				if center.x < -4.: tint = Color("667665")
+				elif center.x > 4.: tint = Color("ac9c87")
+				elif center.x < 0.: tint = Color("809a95")
+				material.set_shader_parameter("paint_col",tint)
+		mi.set_surface_override_material(s,material)
 
 
 func _woodwork(level: Node3D) -> void:
@@ -123,6 +134,7 @@ func _woodwork(level: Node3D) -> void:
 		if w == null:
 			continue
 		var paint: float = WOODWORK[wn]
+		var floor_y := -3.4 if String(wn).begins_with("F2") else 0.
 		for nm in ["small_door_frame", "window_small", "window_small_frame"]:
 			var f := w.get_node_or_null(nm) as MeshInstance3D
 			if f and f.visible:
@@ -139,11 +151,15 @@ func _woodwork(level: Node3D) -> void:
 				var away := c - leaf.global_position
 				away.y = 0.0
 				var hw := c + away * 0.85
-				hw.y = 0.95
-				_retex(dm, paint, dm.global_transform.affine_inverse() * hw)
+				hw.y = floor_y + 0.95
+				_retex(dm, paint, dm.global_transform.affine_inverse() * hw, floor_y)
 	# коробки из набора дверей стоят прямо в уровне — берём те, что в этих комнатах
 	for n in level.get_children():
-		if n is MeshInstance3D and n.has_meta("door_kit") and _in_rooms((n as MeshInstance3D).global_position):
+		if not (n is MeshInstance3D and n.has_meta("door_kit")): continue
+		var center: Vector3 = (n.global_transform * n.get_aabb()).get_center()
+		if center.y < -1. and center.z < -33.:
+			_retex(n,0. if center.z > -34.4 else .68,Vector3(0,-10,0),-3.4)
+		elif _in_rooms((n as MeshInstance3D).global_position):
 			var front: bool = (n as MeshInstance3D).global_position.z > 5.0
 			_retex(n, 0.0 if front else 1.0)
 
