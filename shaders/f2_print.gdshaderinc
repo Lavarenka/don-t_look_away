@@ -12,6 +12,8 @@ float speck(vec2 p) {
 vec3 develop(vec2 p) {
 	vec2 q = (p-vec2(.031,.043))/vec2(.938,.848);
 	vec2 uv = (q-.5)*vec2(.842,1.)+.5;
+	// На втором снимке оставляем лицо манекена у правого края целиком.
+	if (serial == 1.0) uv.x += .063;
 	vec3 src = texture(exposure,uv).rgb;
 #ifdef PRINT_SRGB
 	if (!linear_canvas) src=pow(max(src,vec3(0.)),vec3(2.2));

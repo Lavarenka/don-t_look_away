@@ -432,6 +432,7 @@ func _update_phone(delta: float) -> void:
 func interact(id: String) -> void:
 	if id == "phone" and phone_state == "ringing":
 		phone_state = "done"
+		done["phone_answered"] = true
 		ring.stop()
 		L.extra_hints.erase("phone")
 		if phone_scene:

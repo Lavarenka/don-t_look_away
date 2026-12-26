@@ -4,8 +4,9 @@ const STOCK = preload("res://shaders/f2_snapshot.gdshader")
 const LOUPE = preload("res://shaders/f2_inspect.gdshader")
 const PRINT_SIZE := Vector2(.464,.343)
 const MOUNTS := [Vector3(.63,-1.8,-.055),Vector3(-.10,-1.72,.037),Vector3(-.96,-1.84,-.09)]
-const IDS := ["f_print_phone","f_print_dress","f_print_here"]
-const PHOTOS := ["phone","scarf","landing","touch"]
+const IDS := ["f_print_past","f_print_dress","f_print_here"]
+const ANSWERED := ["phone","dress","landing","touch"]
+const NO_CALL := ["corridor","dress","landing_corridor","touch_corridor"]
 const WALL_Z := -34.230  # лицевая сторона обоев на -34.2275
 
 var level: Node
@@ -14,7 +15,8 @@ var negatives: Array[Texture2D] = []
 var viewer: CanvasLayer
 var sheet: ColorRect
 var prompt: Label
-var studying := false
+var seen: Array[bool] = [false,false,false]
+var watching := -1
 var watched := 0.
 var changed := false
 var inspect_id := -1
@@ -23,7 +25,9 @@ func setup(l: Node) -> void:
 	set_process_input(false)
 	level = l
 	name = "WitnessPrints"
-	for image in PHOTOS:
+	# При старте с главы история звонка неизвестна. Выбираем кадр из коридора.
+	var photos := ANSWERED if l.haunts.done.has("phone_answered") else NO_CALL
+	for image in photos:
 		negatives.append(load("res://textures/witness/%s.jpg" % image))
 	var pin := StandardMaterial3D.new()
 	pin.albedo_color = Color("955334")
@@ -42,7 +46,8 @@ func setup(l: Node) -> void:
 		var pos: Vector3 = MOUNTS[i]
 		var print_mesh := MeshInstance3D.new()
 		add_child(print_mesh)
-		print_mesh.name = PHOTOS[i]
+		print_mesh.name = photos[i]
+		print_mesh.visible = i != 2
 		print_mesh.position = Vector3(pos.x,pos.y,WALL_Z)
 		print_mesh.rotation = Vector3(0,PI,pos.z)
 		print_mesh.mesh = quad
@@ -66,7 +71,7 @@ func _english() -> bool:
 
 func available(id: String) -> bool:
 	var i := IDS.find(id)
-	if i < 0 or not is_visible_in_tree() or inspect_id >= 0: return false
+	if i < 0 or not prints[i].is_visible_in_tree() or inspect_id >= 0: return false
 	var eye: Vector3 = level.player.cam.global_position
 	if eye.z > WALL_Z-.05 or eye.z < -36.73 or eye.distance_squared_to(prints[i].global_position) > 1.72*1.72: return false
 	var dir: Vector3 = level.player.forward()
@@ -123,7 +128,7 @@ func inspect(id: String) -> void:
 	sheet.scale = Vector2.ONE*.94
 	create_tween().tween_property(sheet,"scale",Vector2.ONE,.17).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	level._sfx("living/paper0",-13.,.93)
-	if inspect_id == 2: studying = true
+	seen[inspect_id] = true
 
 func _input(event: InputEvent) -> void:
 	if inspect_id < 0: return
@@ -143,25 +148,49 @@ func _process(delta: float) -> void:
 	if level.phase != "floor2":
 		close()
 		return
-	if changed or level.busy or level.player.frozen or not is_visible_in_tree(): return
+	if changed: return
+	if level.busy or level.player.frozen or level.inv.is_open or not is_visible_in_tree():
+		watched = 0.
+		return
 	var cam: Camera3D = level.player.cam
 	var last := prints[2]
-	var distance := cam.global_position.distance_to(last.global_position)
-	if not studying:
-		if distance < 1.65 and cam.is_position_in_frustum(last.global_position) and available(IDS[2]):
-			watched += delta
-			if watched >= .85: studying = true
-		else:
+	if not (seen[0] and seen[1]) or (last.visible and not seen[2]):
+		# Засчитываем и внимательный взгляд без нажатия E, в любом порядке.
+		var focus := -1
+		for i in prints.size():
+			if not seen[i] and available(IDS[i]) and cam.is_position_in_frustum(prints[i].global_position):
+				focus = i
+				break
+		if focus != watching:
+			watching = focus
 			watched = 0.
+		if focus >= 0:
+			watched += delta
+			if watched >= .85: seen[focus] = true
 		return
-	# Проверяем весь отпечаток с запасом на загнутые края, в том числе на широких мониторах.
-	var bounds := last.global_transform * last.get_aabb().grow(.035)
+
+	# До первого появления из кадра должна уйти вся стена со снимками.
+	var bounds := last.global_transform * last.get_aabb()
+	if not last.visible:
+		for photo in prints:
+			bounds = bounds.merge(photo.global_transform * photo.get_aabb())
+	if not _outside_view(cam,bounds.grow(.035)): return
+	var nearby := cam.global_position.distance_squared_to(last.global_position) < 16.
+	if not last.visible:
+		last.show()
+		if nearby:
+			level._sfx3d("living/switch",last.global_position,-12.,1.15)
+			level._sfx3d("living/paper1",last.global_position,-10.,.96)
+		return
+
+	changed = true
+	last.material_override.set_shader_parameter("exposure",negatives[3])
+	if nearby:
+		level._sfx3d("living/paper1",last.global_position,-9.,.86)
+		level._sfx3d("living/breath1",cam.global_position + cam.global_basis.z*.54 + cam.global_basis.x*.22,-10.,.86)
+		level.floor2.look.lamps[1].dip = .46
+
+func _outside_view(cam: Camera3D, bounds: AABB) -> bool:
 	for plane in cam.get_frustum():
-		if not plane.is_point_over(bounds.get_support(-plane.normal)): continue
-		changed = true
-		last.material_override.set_shader_parameter("exposure",negatives[3])
-		if distance < 4.:
-			level._sfx3d("living/paper1",last.global_position,-9.,.86)
-			level._sfx3d("living/breath1",cam.global_position + cam.global_basis.z*.54 + cam.global_basis.x*.22,-10.,.86)
-			level.floor2.look.lamps[1].dip = .46
-		return
+		if plane.is_point_over(bounds.get_support(-plane.normal)): return true
+	return false

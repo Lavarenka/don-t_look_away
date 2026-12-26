@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxwnlk2504g4t"
-path.s3tc="res://.godot/imported/scarf.jpg-30d046f5c7618f61ed7817b8597f96b6.s3tc.ctex"
+uid="uid://2ybdj41jmrkn"
+path.s3tc="res://.godot/imported/landing_corridor.jpg-5617bdc2416e18e60cfa5e0f9e26ec83.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/witness/scarf.jpg"
-dest_files=["res://.godot/imported/scarf.jpg-30d046f5c7618f61ed7817b8597f96b6.s3tc.ctex"]
+source_file="res://textures/witness/landing_corridor.jpg"
+dest_files=["res://.godot/imported/landing_corridor.jpg-5617bdc2416e18e60cfa5e0f9e26ec83.s3tc.ctex"]
 
 [params]
 
