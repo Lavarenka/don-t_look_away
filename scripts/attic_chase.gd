@@ -3,7 +3,21 @@ extends Node
 enum Stage { IDLE, FRAME, WATCH, CROUCH, RUN, QUIET, FALL, STILL, STRIKE, DONE }
 const BANK = preload("res://scripts/living_audio.gd").BANK
 const HEIGHT := .609
-var drop_time := .716
+# Куклу с силой сбрасывают вниз. После толчка она падает с постоянным ускорением.
+const THROW_SPEED := 4.85
+const GRAVITY := 9.81
+const CROUCH_TIME := .46
+const TAKES := {
+	"joint": preload("res://audio/attic_chase/joint.wav"),
+	"pursuit": preload("res://audio/attic_chase/pursuit.wav"),
+	"palm0": preload("res://audio/attic_chase/palm0.wav"),
+	"palm1": preload("res://audio/attic_chase/palm1.wav"),
+	"palm2": preload("res://audio/attic_chase/palm2.wav"),
+	"floor": preload("res://audio/attic_chase/floor.wav"),
+	"lunge": preload("res://audio/attic_chase/lunge.wav")
+}
+var voice: AudioStreamPlayer3D
+var drop_time: float
 var drop_height := 2.53
 const STEP := .43
 var stage := Stage.IDLE
@@ -83,9 +97,9 @@ func _yaw(d: Vector3) -> float:
 	return atan2(d.x,d.z)
 
 
-func _cue(key: String, at: Vector3, gain: float, speed := 1.) -> void:
+func _cue(key: String, at: Vector3, gain: float, speed := 1.) -> AudioStreamPlayer3D:
 	var s := AudioStreamPlayer3D.new()
-	s.stream = BANK[key] if BANK.has(key) else level._stream(key)
+	s.stream = TAKES[key] if TAKES.has(key) else BANK[key] if BANK.has(key) else level._stream(key)
 	s.volume_db = gain
 	s.max_db = minf(-2.,gain+3.)
 	s.pitch_scale = speed
@@ -96,6 +110,7 @@ func _cue(key: String, at: Vector3, gain: float, speed := 1.) -> void:
 	s.global_position = at
 	sounds.append(s)
 	s.play()
+	return s
 
 
 func _cut() -> void:
@@ -126,11 +141,11 @@ func _clear(box: Vector3, pos: Vector3, yaw: float) -> bool:
 # Выбираем свободный участок перед игроком. У стены ждём разворота,
 # вместо того чтобы бросить куклу в шкаф или за спину.
 func _drop_site() -> bool:
-	# Под скатами места меньше, чем под коньком. Сохраняем ускорение падения.
+	# Под скатами места меньше, чем под коньком. Учитываем начальную скорость броска.
 	for height in [2.61,2.13,1.79]:
 		if _try_clearance(height):
 			drop_height = height-.08
-			drop_time = sqrt(2.*drop_height/9.81)
+			drop_time = (sqrt(THROW_SPEED*THROW_SPEED+2.*GRAVITY*drop_height)-THROW_SPEED)/GRAVITY
 			return true
 	return false
 
@@ -139,7 +154,7 @@ func _try_clearance(clearance: float) -> bool:
 	var f := -cam.global_basis.z
 	f.y = 0.
 	f = f.normalized()
-	var lead := player.velocity.slide(Vector3.UP).limit_length(2.)*.42
+	var lead := player.velocity.slide(Vector3.UP).limit_length(3.)*.31
 	for dist in [1.48,1.05,1.93,.75,2.32]:
 		for angle in [0.,.42,-.42,.76,-.76]:
 			var d := f.rotated(Vector3.UP,angle)
@@ -167,19 +182,19 @@ func _watch(dt: float) -> void:
 		return
 	facing = (player.global_position-anchor).slide(Vector3.UP).normalized()
 	_stage(Stage.CROUCH)
-	_cue("return",anchor+Vector3.UP*1.35,-3.,.91)
+	_cue("joint",anchor+Vector3.UP*1.35,-2.,1.06)
 
 
 func _crouch() -> void:
-	var k := smoothstep(.12,.66,clock)
+	var k := smoothstep(.025,.36,clock)
 	actor.rotation.y = _yaw(facing)
 	actor.global_position = anchor-Vector3.UP*HEIGHT*k
 	q.set_pose("slump")
-	q.crawl(0.,k,smoothstep(.39,.83,clock))
+	q.crawl(0.,k,smoothstep(.18,CROUCH_TIME,clock))
 	fill.global_position = anchor+Vector3.UP*(1.52-.63*k)+facing*.91
-	if clock >= .85:
+	if clock >= CROUCH_TIME:
 		_stage(Stage.RUN)
-		_cue("drag",anchor,-7.,1.24)
+		voice = _cue("pursuit",anchor+Vector3.UP*.52,-8.,1.02)
 
 
 func _vanish() -> void:
@@ -192,8 +207,8 @@ func _vanish() -> void:
 func _run(dt: float) -> void:
 	var offset := (player.global_position-anchor).slide(Vector3.UP)
 	var distance := offset.length()
-	var step := minf((1.95+minf(4.4,clock*2.92))*dt,distance-1.72)
-	if step < .002 or clock > 3.45:
+	var step := minf((4.45+minf(5.25,clock*7.1))*dt,distance-1.72)
+	if step < .002 or clock > 2.35:
 		_vanish()
 		return
 	var direct := offset.normalized()
@@ -210,35 +225,39 @@ func _run(dt: float) -> void:
 		_vanish()
 		return
 	travelled += step
-	var phase := travelled/1.74
+	if is_instance_valid(voice):
+		voice.global_position = anchor+Vector3.UP*.54+facing*.5
+		voice.pitch_scale = 1.02+minf(.24,clock*.29)
+	var phase := travelled/1.95
 	actor.rotation.y = lerp_angle(actor.rotation.y,_yaw(facing),minf(1.,dt*17.))
 	actor.global_position = anchor+Vector3.UP*(-HEIGHT+.019*sin(phase*TAU*2.))
 	q.crawl(phase,1.,1.)
 	fill.global_position = anchor+Vector3.UP*.96+facing*.89
 	fill.light_energy = .36
-	var beat := floori(phase*4.)
+	var beat := floori(phase*2.)
 	if beat != last_beat:
 		last_beat = beat
-		var pos := anchor+facing*(.61 if beat%2==0 else -.37)
-		pos += facing.cross(Vector3.UP)*(.26 if beat%4<2 else -.26)
-		_cue("tap%d"%(floori(beat*.5)%3) if beat%2==0 else "step%d"%(beat%4),pos,-5. if beat%2==0 else -9.,randf_range(.81,1.12))
+		# Два упора кистей за один цикл. Передние лапы звучат поочерёдно.
+		var side := 1. if beat%2 == 0 else -1.
+		var pos := anchor+facing*.61+facing.cross(Vector3.UP)*(.28*side)
+		_cue("palm%d"%(beat%3),pos,-5.5,randf_range(.89,1.12))
+
 
 func _fall() -> void:
 	var t := minf(clock/drop_time,1.)
 	var tm := clock-drop_time
-	var height := drop_height*(1.-t*t)
+	var height := drop_height-THROW_SPEED*clock-.5*GRAVITY*clock*clock
 	var roll := .21*(1.-t)
 	if tm>=0.:
 		if not fill.visible:
 			fill.visible = true
-			_cue("bang",landing.origin,-3.,.76)
-			_cue("break",landing.origin,-8.,.88)
+			_cue("floor",landing.origin,-2.5)
 			player.shake = .31
 		height = absf(sin(21.*tm))*.127*exp(-7.*tm)
 		roll = sin(22.*tm)*.15*exp(-6.*tm)
 	actor.global_transform = Transform3D(landing.basis*Basis(Vector3.RIGHT,roll),landing.origin+Vector3.UP*height)
 	actor.global_position -= actor.global_basis.y*.89
-	if tm>.54:
+	if tm>.46:
 		_cut()
 		floor_mark = player.global_position
 		_stage(Stage.STILL)
@@ -313,7 +332,7 @@ func tick(dt: float) -> void:
 				retry_at = clock+.12
 				if _drop_site():
 					q.set_pose("tumble")
-					q.transition("limp",drop_time+.24)
+					q.transition("limp",drop_time+.15)
 					actor.visible = true
 					fill.global_position = landing.origin+Vector3.UP*.86
 					fill.light_energy = .22
@@ -326,8 +345,13 @@ func tick(dt: float) -> void:
 				_stage(Stage.STRIKE)
 				q.set_pose("brace")
 				q.transition("reach",.21)
-				level._sfx("scream_demon",-3.,.93,true)
-				level._sfx("thump",-6.,.78,true)
+				# Крик вплотную остаётся в центре, даже если игрок резко повернулся.
+				var scream := AudioStreamPlayer.new()
+				scream.stream = TAKES["lunge"]
+				scream.volume_db = -4.
+				scream.finished.connect(scream.queue_free)
+				add_child(scream)
+				scream.play()
 				player.shake = .49
 				_strike()
 		Stage.STRIKE:

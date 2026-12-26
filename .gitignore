@@ -2446,3 +2446,6 @@
 
 !/scripts/attic_chase.gd
 !/scripts/attic_chase.gd.uid
+
+!/audio/attic_chase/*.wav
+!/audio/attic_chase/*.wav.import

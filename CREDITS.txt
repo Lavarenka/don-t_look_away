@@ -128,3 +128,14 @@
   Использованы в том числе Jake Fielding, InMotionAudio, 344 Audio, SoundBits, The Noisery, Epic Stock Media, Sonic Bat.
   Записи обрезаны, отфильтрованы и сведены для игры. Менялись высота, громкость и переходы на стыках.
   На первом этаже дорожки show0–2, record и tv_scream заменяют одноимённые старые версии из audio/living.
+
+Чердак · audio/attic_chase
+Записи Freesound, CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+Монтаж для игры из HQ-превью. Изменены высота, скорость, огибающая и уровни, отдельные фрагменты обращены и сведены вместе.
+- joint, palm0–2, floor, lunge — ericnorcross81, Bone Breaks (celery snaps), https://freesound.org/people/ericnorcross81/sounds/574752/
+- joint, floor — Breviceps, Thud / Falling on wooden floor / Snapping, breaking neck, https://freesound.org/people/Breviceps/sounds/447922/
+- palm0–2, floor, lunge — Project_Trident (Simon Panrucker, Carl Peck), Wooden Floor Body Slams, https://freesound.org/people/Project_Trident/sounds/128103/
+- floor — Vrymaa, Body - Fall, heavy dangerous, https://freesound.org/people/Vrymaa/sounds/734629/
+- pursuit — DavidJohnson2019, Monster Scream, https://freesound.org/people/DavidJohnson2019/sounds/794212/
+- pursuit, lunge — Marvin_Chiriguaya, Monster scream, https://freesound.org/people/Marvin_Chiriguaya/sounds/705784/
+- lunge — Unaxete, Forest Monster Scream1, https://freesound.org/people/Unaxete/sounds/259281/
