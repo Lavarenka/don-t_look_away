@@ -2435,3 +2435,11 @@
 !/shaders/attic_floor.gdshader.uid
 !/scripts/attic_audio.gd
 !/scripts/attic_audio.gd.uid
+
+# Porcelain
+!/scripts/porcelain.gd
+!/scripts/porcelain.gd.uid
+!/shaders/porcelain.gdshader
+!/shaders/porcelain.gdshader.uid
+!/textures/mannequin_glaze.png
+!/textures/mannequin_glaze.png.import

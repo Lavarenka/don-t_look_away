@@ -4,7 +4,7 @@ extends Node
 var L: Node
 var look := preload("res://scripts/attic_look.gd").new()
 
-## Манекены-люди: позы и голова — костями (без анимаций).
+## Манекены-люди: позы и движения задаются поворотами костей.
 ## Пока на манекен не смотришь — его голова поворачивается к тебе, а иногда он меняет позу и место.
 ## У каждого своя зона, и близко друг к другу они не встают.
 const MQ = preload("res://scripts/mannequin.gd")
@@ -40,6 +40,7 @@ func _setup_men() -> void:
 		body.add_child(cs)
 		n.add_child(body)
 		var q = MQ.new(n)
+		preload("res://scripts/porcelain.gd").fit(q.sk,q.idx["Head"],i)
 		q.set_pose(start[i])
 		men.append({"q": q, "body": body, "cool": randf_range(6.0, 10.0), "stare": 0.0, "zone": ZONES[i], "pose": start[i]})
 
@@ -344,16 +345,22 @@ func _process(delta: float) -> void:
 		var seen := _seen(chest)
 		# голова: пока не смотришь — поворачивается к тебе; смотришь — замирает.
 		# Но если долго смотреть вблизи при свете — медленно, со скрипом, поворачивает голову прямо на глазах.
-		if seen and dist < 3.5 and p.is_light_lit():
+		if seen and dist < 3.5 and p.is_light_lit() and p.forward().angle_to(chest + Vector3.UP*.22 - eye) < .32:
 			m.stare += delta
 		else:
 			m.stare = 0.0
 		var aim: Vector2 = q.aim_at(eye)
+		if q.moving():
+			continue
 		if not seen and dist < 9.0:
 			q.turn_head(aim, 1.4, delta)
-		elif m.stare > 3.0:
-			if q.turn_head(aim, 0.25, delta) and m.stare < 3.1:
-				L._sfx3d("fabric", chest + Vector3(0, 0.2, 0), -14.0, 1.7)
+		elif m.stare >= 2.15:
+			if m.pose != "listen":
+				m.pose = "listen"
+				q.transition("listen", 1.55, aim)
+				L._sfx3d("fabric", chest, -12.0, .91)
+			else:
+				q.turn_head(aim, .61, delta)
 		# смена места и позы — только когда на него не смотрят
 		m.cool -= delta
 		if m.cool > 0.0 or seen or dist < MIN_PLAYER + 0.2:
@@ -460,6 +467,7 @@ func _ready() -> void:
 	L.hud.add_child(viewer)
 	L.get_node("Attic").add_child(look)
 	look.setup(L)
+	_gaze.append(look.shard_thread(1 << 10))
 	add_child(audio)
 
 
@@ -746,6 +754,9 @@ func _build_gaze() -> void:
 		var twin := f.duplicate() as Node3D
 		f.get_parent().add_child(twin)
 		twin.global_transform = f.global_transform
+		for body in twin.find_children("*", "CollisionObject3D", true, false):
+			body.collision_layer = 0
+			body.collision_mask = 0
 		var d := STASH - f.global_position
 		twin.rotation.y = atan2(d.x, d.z)
 		_set_layers(twin, 1 << 10)          # MIRROR_LAYER (hall_puzzle.gd) — только в осколке
@@ -875,9 +886,9 @@ func _behind_scare(form: Node3D) -> void:
 	var back: Vector3 = p.global_position - fw * 0.8
 	n.global_position = Vector3(back.x, 0.0, back.z)
 	n.rotation.y = atan2(fw.x, fw.z)            # лицом к игроку
-	m.q.set_pose("reach")
-	m.q.yaw = 1.3                               # голова свёрнута набок — до поворота
-	m.q.pitch = 0.2
+	m.q.set_pose("cocked")
+	m.q.yaw = 1.0                               # голова свёрнута набок — до поворота
+	m.q.pitch = 0.11
 	m.q._apply_head()
 	m.cool = 99999.0
 	# дыхание за спиной, сердце; можно только крутить головой
@@ -903,7 +914,7 @@ func _behind_scare(form: Node3D) -> void:
 	# мышь отключена, камера доворачивается на лицо, чтобы манекен был ровно в центре кадра
 	p.frozen = true
 	audio.silence(breathing)
-	var aim: Vector3 = n.global_position + Vector3(0, 1.5, 0) - p.cam.global_position
+	var aim: Vector3 = n.global_position + Vector3(0, 1.61, 0) - p.cam.global_position
 	var y0: float = p.rotation.y
 	var y1: float = atan2(-aim.x, -aim.z)
 	var x0: float = p.head.rotation.x
@@ -921,23 +932,25 @@ func _behind_scare(form: Node3D) -> void:
 	p.flicker = 0.0
 	L._sfx3d("neck", n.global_position + Vector3(0, 1.6, 0), -3.0, 1.3, true)      # хруст шеи
 	L._sfx3d("click", n.global_position + Vector3(0, 1.6, 0), 2.0, 0.5, true)
-	var tw := create_tween()
-	tw.tween_method(func(v: float): m.q.yaw = v; m.q._apply_head(), 1.3, 0.0, 0.12).set_trans(Tween.TRANS_BACK)
-	await get_tree().create_timer(0.35).timeout
+	m.q.transition("brace", .28, Vector2(.02,.025))
+	await get_tree().create_timer(.49).timeout
 	var cam_p: Vector3 = p.cam.global_position
-	var lunge := Vector3(cam_p.x, 0.0, cam_p.z) - fw * 0.32
-	create_tween().tween_property(n, "global_position", lunge, 0.12).set_ease(Tween.EASE_IN)
+	var lunge := Vector3(cam_p.x, 0.0, cam_p.z) - fw * .495
+	m.q.transition("reach", .32)
+	create_tween().tween_property(n, "global_position", lunge, .29).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	L._sfx("scream_demon", -2.0, 0.89, true)
 	L._sfx("bang", -5.0, 0.77, true)
-	p.shake = 1.2
-	L.red_flash.color.a = 0.35
-	await get_tree().create_timer(0.55).timeout
+	p.shake = .65
+	L.red_flash.color.a = .16
+	await get_tree().create_timer(.62).timeout
 	# темнота — и его уже нет на месте
 	L.fade.color.a = 1.0
 	L.red_flash.color.a = 0.0
 	await get_tree().create_timer(0.6).timeout
 	var z: Rect2 = m.zone
 	n.global_position = Vector3(z.position.x + z.size.x * 0.5, 0.0, z.position.y + z.size.y * 0.5)
+	m.pose = "slump"
+	m.stare = 0.0
 	m.q.set_pose("slump")
 	m.q.yaw = 0.0
 	m.q.pitch = 0.0
@@ -998,7 +1011,14 @@ func _finale() -> void:
 	p.shake = 1.0
 	L._sfx("bang", -4.0, 0.76)
 	L._sfx("whisper_harsh", -2.0)
-	await get_tree().create_timer(1.4).timeout
+	# Куклы замечают игрока по очереди.
+	for k in men.size():
+		var m: Dictionary = men[k]
+		m.pose = "listen" if k == 0 else "stand"
+		m.stare = 0.0
+		m.q.transition(m.pose, .67, m.q.aim_at(p.cam.global_position))
+		await get_tree().create_timer(.17).timeout
+	await get_tree().create_timer(.89).timeout
 	p.flicker = 0.25
 	# скрип под полом… и крышка люка сама откидывается
 	await get_tree().create_timer(1.2).timeout

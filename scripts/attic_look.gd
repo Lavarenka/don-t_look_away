@@ -74,15 +74,6 @@ func setup(l: Node) -> void:
 			m.material_override = iron
 	# Здесь свет уже даёт керосиновая лампа.
 	room.get_node("Photo/PhotoGlint").light_energy = .047
-	for i in range(1,4):
-		for m in room.get_node("HMan%d"%i).find_children("*","MeshInstance3D",true,false):
-			for j in m.mesh.get_surface_count():
-				var old := m.get_active_material(j) as BaseMaterial3D
-				if old:
-					var mat := old.duplicate() as BaseMaterial3D
-					mat.albedo_color *= Color("c5bba9")
-					mat.roughness = .63
-					m.set_surface_override_material(j,mat)
 	# Горизонтальная обвязка на стойках, ниже ската.
 	for x in [-1.6,1.6]:
 		_bar(self,Vector3(x,2.98,-42.96),Vector3(x,2.98,-29.04),.147,timber)
@@ -336,3 +327,50 @@ func _process(delta: float) -> void:
 	var flutter := sin(elapsed*7.4)*.05 + sin(elapsed*14.1)*.035 + sin(elapsed*2.6)*.06
 	lamp.light_energy = .63 + flutter
 	flame.scale.y = 1.+flutter*1.6
+
+
+## В осколке нитка с катушки у фотографии продолжается до шва на простыне.
+## Вся нить — один меш, без физики и обработки на кадрах.
+func shard_thread(layer: int) -> MeshInstance3D:
+	var pts := PackedVector3Array([
+		Vector3(.57,.012,-33.22),Vector3(.74,.012,-33.33),Vector3(.87,.04,-33.46),
+		Vector3(1.04,.011,-33.26),Vector3(1.44,.011,-33.03),Vector3(1.69,.012,-32.69),
+		Vector3(1.94,.012,-32.42),Vector3(2.33,.012,-32.02),Vector3(2.86,.012,-31.9),
+		Vector3(3.3,.012,-32.01),Vector3(3.55,.012,-32.33),Vector3(3.82,.012,-32.46),
+		Vector3(3.935,.022,-32.56),Vector3(3.955,.15,-32.6),Vector3(3.973,.34,-32.61),
+		Vector3(3.985,.44,-32.53),Vector3(3.986,.56,-32.68),Vector3(3.984,.59,-32.69),
+		Vector3(3.979,.59,-32.52),Vector3(3.971,.44,-32.68)])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var up := Vector3.UP
+	var ring := 0
+	for i in pts.size()-1:
+		for j in (13 if i == pts.size()-2 else 12):
+			var t := j/12.
+			var a := pts[maxi(0,i-1)]
+			var b := pts[mini(pts.size()-1,i+2)]
+			var p := pts[i].cubic_interpolate(pts[i+1],a,b,t)
+			var dir := (pts[i].cubic_interpolate(pts[i+1],a,b,t+.001)-p).normalized()
+			var side := dir.cross(up).normalized()
+			up = side.cross(dir).normalized()
+			for k in 6:
+				var angle := TAU*k/6.
+				st.add_vertex(p+.008*(up*cos(angle)+side*sin(angle)))
+				if ring:
+					var x := (ring-1)*6+k
+					var y := (ring-1)*6+(k+1)%6
+					for index in [x,y,x+6,y,y+6,x+6]:
+						st.add_index(index)
+			ring += 1
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color("ef261b")
+	var thread := MeshInstance3D.new()
+	thread.name = "ShardThread"
+	thread.layers = layer
+	thread.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	thread.mesh = st.commit()
+	thread.material_override = mat
+	add_child(thread)
+	return thread
