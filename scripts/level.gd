@@ -709,6 +709,9 @@ func quiet_for(sec: float) -> bool:
 
 ## Звук по имени; если есть варианты (giggle_2.wav, giggle_3.wav…) — каждый раз случайный.
 func _stream(n: String) -> AudioStream:
+	if phase == "attic":
+		var sample: AudioStream = attic.audio.recording(n)
+		if sample: return sample
 	if living_audio and living_audio.first_floor():
 		var take: AudioStream = living_audio.recording(n)
 		if take:
@@ -785,6 +788,9 @@ func _sfx3d(n: String, pos: Vector3, db := 0.0, pitch := 1.0, force := false) ->
 
 
 func _on_step() -> void:
+	if phase == "attic":
+		_sfx(living_audio.variant("step",4), -9.0, randf_range(.96,1.04), true)
+		return
 	if foyer and player.global_position.z > 0.46 and player.global_position.z < 6.0:
 		foyer.foley.step()
 		return
@@ -1777,7 +1783,7 @@ func _process(delta: float) -> void:
 		door_spill.light_energy = el.light_energy * 0.48
 
 	# случайные звуки дома
-	if not living_audio.first_floor() and time_now > next_amb and phase != "end" and player.global_position.z < 0.0 and living_audio.attenuation < 0.5:
+	if phase != "attic" and not living_audio.first_floor() and time_now > next_amb and phase != "end" and player.global_position.z < 0.0 and living_audio.attenuation < 0.5:
 		next_amb = time_now + randf_range(10.0, 20.0)
 		var r := randf()
 		var p: Vector3 = player.global_position + Vector3(randf_range(-6, 6), 1.5, randf_range(-6, 6))

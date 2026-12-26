@@ -2425,3 +2425,13 @@
 !/voice/en/PHONE_03.ogg
 !/voice/en/PHONE_03.ogg.import
 /.godot/
+
+# Attic
+!/scripts/attic_look.gd
+!/scripts/attic_look.gd.uid
+!/shaders/attic_window.gdshader
+!/shaders/attic_window.gdshader.uid
+!/shaders/attic_floor.gdshader
+!/shaders/attic_floor.gdshader.uid
+!/scripts/attic_audio.gd
+!/scripts/attic_audio.gd.uid

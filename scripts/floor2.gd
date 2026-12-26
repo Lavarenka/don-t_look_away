@@ -126,17 +126,15 @@ func _letterbox(show: bool) -> void:
 			r.color = Color.BLACK
 			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			r.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
-			r.custom_minimum_size = Vector2(0, 0)
-			r.size.y = 0
+			r.offset_top = 0.0
+			r.offset_bottom = 0.0
 			L.hud.add_child(r)
 			bars.append(r)
 	var h := 0.12 * L.get_viewport().get_visible_rect().size.y if show else 0.0
 	for i in bars.size():
 		var r: ColorRect = bars[i]
 		var tw := create_tween()
-		tw.tween_property(r, "custom_minimum_size:y", h, 1.0).set_trans(Tween.TRANS_SINE)
-		if i == 1:
-			tw.parallel().tween_property(r, "position:y", L.get_viewport().get_visible_rect().size.y - h, 1.0).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(r, "offset_bottom" if i == 0 else "offset_top", h if i == 0 else -h, 1.0).set_trans(Tween.TRANS_SINE)
 
 
 ## Плавно перенести игрока (ноги) и повернуть взгляд.
@@ -177,10 +175,9 @@ func descend() -> void:
 			L._sfx("bang", 0.0, 0.8)
 			L._sfx("door", -4.0, 0.6)
 			p.shake = 0.8
-			if L.attic.roof:
-				L.attic.roof.stop()
-			if L.amb_layers.has("rain_window"):
-				L.amb_layers["rain_window"].volume_db = -16.0
+			L.attic.audio.stop_roof()
+			L.attic.look.leave()
+			L.get_node("WorldEnvironment").environment.volumetric_fog_density = 0.018
 			p.flicker = 0.3
 			await get_tree().create_timer(0.9).timeout
 			p.flicker = 0.0

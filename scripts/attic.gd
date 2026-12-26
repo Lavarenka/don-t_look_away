@@ -1,8 +1,8 @@
 extends Node
-## 4-й уровень: чердак. Девочка коснулась — игрок приходит в себя здесь, среди манекенов и хлама.
-## Пока: пробуждение, осмотр, люк в полу заперт снизу → конец демо. Загадку и манекены «оживим» дальше.
+## Чердак: примерка, зеркало и спуск через люк.
 
 var L: Node
+var look := preload("res://scripts/attic_look.gd").new()
 
 ## Манекены-люди: позы и голова — костями (без анимаций).
 ## Пока на манекен не смотришь — его голова поворачивается к тебе, а иногда он меняет позу и место.
@@ -17,7 +17,11 @@ var next_snd := 6.0           ## когда следующий звук черд
 ## Жуть без скримеров: каждое событие — один раз, в случайном порядке, когда игрок в подходящем месте.
 var events := ["steps", "knock_hatch", "chair", "frame", "closet", "ball", "lamp", "form", "giggle", "chandelier", "crate", "books", "drag", "whisper"]
 var next_ev := 12.0
-var roof: AudioStreamPlayer
+var audio := preload("res://scripts/attic_audio.gd").new()
+
+
+func is_active() -> bool:
+	return L.phase == "attic"
 
 
 func _setup_men() -> void:
@@ -140,7 +144,7 @@ func _ev_ok(e: String) -> bool:
 
 
 func _attic_events(delta: float) -> void:
-	if board_open:
+	if solved or board_open:
 		return
 	next_ev -= delta
 	if next_ev > 0.0:
@@ -154,6 +158,7 @@ func _attic_events(delta: float) -> void:
 	var e: String = ok.pick_random()
 	events.erase(e)
 	next_ev = randf_range(13.0, 24.0)
+	next_snd = maxf(next_snd, 10.5)
 	_event(e)
 
 
@@ -166,13 +171,17 @@ func _event(e: String) -> void:
 	match e:
 		"steps":       # кто-то медленно идёт сзади и останавливается совсем рядом
 			for i in 6:
-				var dpos: Vector3 = L.player.global_position - L.player.forward().normalized() * (5.0 - i * 0.65)
-				L._sfx3d("step%d" % (i % 4), Vector3(dpos.x, 0.05, dpos.z), -7.0 + i, randf_range(0.85, 0.95))
+				if L.busy or L.phase != "attic" or viewer.visible or L.inv.is_open: return
+				var dpos: Vector3 = pp + back * (5.0 - i * 0.79)
+				dpos.x = clampf(dpos.x,-4.7,4.7)
+				dpos.z = clampf(dpos.z,-42.7,-29.3)
+				L._sfx3d("step%d" % (i % 4), Vector3(dpos.x, 0.05, dpos.z), -11.0 + i, randf_range(0.85, 0.95))
 				await get_tree().create_timer(0.75 + i * 0.08).timeout
 		"knock_hatch": # стук в люк снизу
 			var h: Vector3 = L.get_node("Attic/Hatch").global_position
 			for t in [0.0, 0.6, 0.6, 1.8, 0.35]:
 				await get_tree().create_timer(t).timeout
+				if L.busy or L.phase != "attic" or viewer.visible: return
 				L._sfx3d("knock", h, -2.0, randf_range(0.72, 0.8))
 		"chair":       # кресло отъехало, пока не смотрел — скрежет по доскам
 			var ch: Node3D = L.get_node("Attic/BChair")
@@ -195,7 +204,7 @@ func _event(e: String) -> void:
 			var cp: Vector3 = cl.global_position + Vector3(0, 1.0, 0.1)
 			var ap := AudioStreamPlayer3D.new()
 			ap.stream = L._stream("gramophone")
-			ap.volume_db = -9.0
+			ap.volume_db = -12.0
 			ap.pitch_scale = 0.74
 			ap.unit_size = 2.0
 			add_child(ap)
@@ -204,10 +213,12 @@ func _event(e: String) -> void:
 			await get_tree().create_timer(5.5).timeout
 			ap.stop()
 			ap.queue_free()
+			if L.busy or L.phase != "attic": return
 			L._sfx3d("scratch", cp, -6.0, 0.8)
 			await get_tree().create_timer(2.0).timeout
 			for t in [0.0, 0.5, 0.5]:
 				await get_tree().create_timer(t).timeout
+				if L.busy or L.phase != "attic" or viewer.visible: return
 				L._sfx3d("knock", cp, -1.0, 0.9)
 		"mirror":      # простыня сползает с зеркала
 			if sheet_down:
@@ -294,10 +305,12 @@ func _event(e: String) -> void:
 		"books":       # где-то в темноте рухнула стопка книг
 			L._sfx3d("books_pile", pp + back * 5.0 + Vector3(0, 0.6, 0), -2.0, 0.9)
 		"drag":        # что-то тяжёлое тащат по полу — в темноте за спиной
-			var dp: Vector3 = pp + back * 6.0
-			for i in 3:
-				L._sfx3d("drag", Vector3(dp.x, 0.1, dp.z), -5.0, randf_range(0.7, 0.8))
-				await get_tree().create_timer(1.4).timeout
+			for i in 2:
+				if L.busy or L.phase != "attic" or viewer.visible: return
+				var dp: Vector3 = pp + back * (5.0 - i * 1.4)
+				dp = dp.clamp(Vector3(-4.7,.1,-42.7),Vector3(4.7,.1,-29.3))
+				L._sfx3d("drag", dp, -6.0, randf_range(0.84, 0.97))
+				await get_tree().create_timer(2.4).timeout
 		"whisper":     # шёпот у самого уха
 			var side: Vector3 = p.forward().cross(Vector3.UP).normalized() * (1.0 if randf() < 0.5 else -1.0)
 			L._sfx3d("whisper", p.cam.global_position + side * 0.5, -12.0, 0.85)
@@ -307,10 +320,11 @@ func _process(delta: float) -> void:
 	if L.phase != "attic":
 		return
 	_update_carry()
-	if L.busy:
+	if L.busy or viewer.visible or L.inv.is_open:
 		return
-	_attic_sounds(delta)
 	_attic_events(delta)
+	if not solved and next_ev > 4.0:
+		_attic_sounds(delta)
 	# подошёл к зеркалу и смотришь на него — простыня сама сползает
 	if not sheet_down:
 		var mc: Vector3 = L.get_node("Attic/CovMirror").global_position + Vector3(0, 1.0, 0)
@@ -339,7 +353,7 @@ func _process(delta: float) -> void:
 			q.turn_head(aim, 1.4, delta)
 		elif m.stare > 3.0:
 			if q.turn_head(aim, 0.25, delta) and m.stare < 3.1:
-				L._sfx3d("creak", chest + Vector3(0, 0.2, 0), -14.0, 1.7)
+				L._sfx3d("fabric", chest + Vector3(0, 0.2, 0), -14.0, 1.7)
 		# смена места и позы — только когда на него не смотрят
 		m.cool -= delta
 		if m.cool > 0.0 or seen or dist < MIN_PLAYER + 0.2:
@@ -352,7 +366,7 @@ func _process(delta: float) -> void:
 			if attempt >= 4:
 				step = Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2))   # не вышло ближе — просто в сторону
 			var target := old + step
-			if _free_spot(m, target):
+			if not _seen(target + Vector3.UP*1.4) and _free_spot(m, target):
 				n.global_position = target
 				n.rotation.y = atan2(dir.x, dir.z)
 				var pose: String = POSE_LIST[randi() % POSE_LIST.size()]
@@ -444,6 +458,9 @@ func _ready() -> void:
 	viewer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	viewer.visible = false
 	L.hud.add_child(viewer)
+	L.get_node("Attic").add_child(look)
+	look.setup(L)
+	add_child(audio)
 
 
 ## Старый лён (текстура сгенерирована gen_linen.py): tint — оттенок, tile — размер плитки в метрах.
@@ -625,6 +642,9 @@ func target_ok(id: String) -> bool:
 func enter() -> void:
 	var p = L.player
 	L.phase = "attic"
+	L.obj_label.text = ""
+	L.hint_label.text = ""
+	L.grain_mat.set_shader_parameter("gallery",0.)
 	preload("res://scripts/settings.gd").reach(4)
 	L.busy = true
 	p.frozen = true
@@ -633,24 +653,18 @@ func enter() -> void:
 	L.red_flash.color.a = 0.0
 	L.end_box.visible = false
 	L.drone.stop()
-	L._sfx("tinnitus", -6.0)
+	audio.start(L)
+	L._sfx("tinnitus", -14.0)
 	# под крышей туман реже, иначе фонарь «засвечивает» воздух
 	var env: Environment = L.get_node("WorldEnvironment").environment
-	env.volumetric_fog_density = 0.018
+	env.volumetric_fog_density = 0.011
+	look.enter()
 	env.fog_density = 0.02
 	var sp: Node3D = L.get_node("AtticSpawn")
 	p.teleport(sp.global_position, 0.0)
 	p.light_on = false
 	mirror_fx.prewarm()                 # пока экран тёмный — один кадр отражения, чтобы потом не подвисало
 	await get_tree().create_timer(2.5).timeout
-	# дождь барабанит прямо по крыше, жесть на крыше дребезжит от ветра
-	if L.amb_layers.has("rain_window"):
-		L.amb_layers["rain_window"].volume_db = -7.0
-	roof = AudioStreamPlayer.new()
-	roof.stream = L._loop_stream("attic_roof")
-	roof.volume_db = -14.0
-	add_child(roof)
-	roof.play()
 	L._sfx("heartbeat", -8.0)
 	# глаза открываются: камера у самого пола, взгляд в балки
 	var h0: float = p.head.position.y
@@ -673,8 +687,6 @@ func enter() -> void:
 	await tw.finished
 	p.light_on = true
 	L._sfx("click", -6.0)
-	L.drone.play()
-	L.drone.volume_db = -10.0
 	L._set_objective("LVL_36")
 	p.frozen = false
 	L.busy = false
@@ -688,7 +700,7 @@ func interact(id: String) -> void:
 			trunk_open = true
 			var ap: AnimationPlayer = L.get_node("Attic/Trunk1/Model").find_children("*", "AnimationPlayer", true, false)[0]
 			ap.play("Armature|A_Open")
-			L._sfx3d("creak", cloth.global_position, -6.0, 0.7)
+			L._sfx3d("hinge", cloth.global_position, -6.0, 0.7)
 			L.busy = true
 			await get_tree().create_timer(1.6).timeout
 			L.busy = false
@@ -843,6 +855,7 @@ func _behind_scare(form: Node3D) -> void:
 	var rs: float = p.run_speed
 	p.light_on = false
 	p.light_locked = true
+	look.blackout(true)
 	L._sfx3d("click", p.cam.global_position + p.forward() * 0.3, -4.0, 0.7)
 	L.drone.stop()
 	await get_tree().create_timer(0.9).timeout
@@ -870,7 +883,7 @@ func _behind_scare(form: Node3D) -> void:
 	# дыхание за спиной, сердце; можно только крутить головой
 	p.walk_speed = 0.0
 	p.run_speed = 0.0
-	L._sfx3d("breath_dark", n.global_position + Vector3(0, 1.5, 0), 2.0, 0.8, true)
+	var breathing := audio.behind(n.global_position + Vector3(0, 1.5, 0))
 	L._sfx("heartbeat", -6.0, 1.1, true)
 	var t := 0.0
 	var turned := false
@@ -889,6 +902,7 @@ func _behind_scare(form: Node3D) -> void:
 	# обернулся хотя бы наполовину (или не обернулся вовсе) — взгляд сам «дёргается» точно на него:
 	# мышь отключена, камера доворачивается на лицо, чтобы манекен был ровно в центре кадра
 	p.frozen = true
+	audio.silence(breathing)
 	var aim: Vector3 = n.global_position + Vector3(0, 1.5, 0) - p.cam.global_position
 	var y0: float = p.rotation.y
 	var y1: float = atan2(-aim.x, -aim.z)
@@ -901,10 +915,11 @@ func _behind_scare(form: Node3D) -> void:
 	await get_tree().create_timer(dur + 0.25).timeout
 	# вспышка фонаря: он вплотную. Голова с хрустом встаёт на место — и бросок
 	p.frozen = true
+	look.blackout(false)
 	p.light_locked = false
 	p.light_on = true
 	p.flicker = 0.0
-	L._sfx3d("creak", n.global_position + Vector3(0, 1.6, 0), 6.0, 2.2, true)      # хруст шеи
+	L._sfx3d("neck", n.global_position + Vector3(0, 1.6, 0), -3.0, 1.3, true)      # хруст шеи
 	L._sfx3d("click", n.global_position + Vector3(0, 1.6, 0), 2.0, 0.5, true)
 	var tw := create_tween()
 	tw.tween_method(func(v: float): m.q.yaw = v; m.q._apply_head(), 1.3, 0.0, 0.12).set_trans(Tween.TRANS_BACK)
@@ -912,9 +927,8 @@ func _behind_scare(form: Node3D) -> void:
 	var cam_p: Vector3 = p.cam.global_position
 	var lunge := Vector3(cam_p.x, 0.0, cam_p.z) - fw * 0.32
 	create_tween().tween_property(n, "global_position", lunge, 0.12).set_ease(Tween.EASE_IN)
-	L._sfx("scream_demon", 4.0, 0.8, true)
-	L._sfx("bang", 0.0, 0.7, true)
-	L._sfx("whisper_harsh", -2.0, 0.9, true)
+	L._sfx("scream_demon", -2.0, 0.89, true)
+	L._sfx("bang", -5.0, 0.77, true)
 	p.shake = 1.2
 	L.red_flash.color.a = 0.35
 	await get_tree().create_timer(0.55).timeout
@@ -930,13 +944,12 @@ func _behind_scare(form: Node3D) -> void:
 	m.q._apply_head()
 	m.cool = randf_range(10.0, 14.0)
 	(m.body as StaticBody3D).process_mode = Node.PROCESS_MODE_INHERIT
-	L._sfx("tinnitus", -10.0, 1.0, true)
+	L._sfx("tinnitus", -15.0, 1.0, true)
 	create_tween().tween_property(L.fade, "color:a", 0.0, 0.8)
 	p.walk_speed = ws
 	p.run_speed = rs
 	p.frozen = false
 	p.flicker = 0.3
-	L.drone.play()
 	L.busy = false
 
 
@@ -951,21 +964,21 @@ func _finale() -> void:
 		var f: Node3D = L.get_node("Attic/PForm%d" % i)
 		var d := board.global_position - f.global_position
 		create_tween().tween_property(f, "rotation:y", atan2(d.x, d.z), 2.2).set_trans(Tween.TRANS_SINE)
-		L._sfx3d("creak", f.global_position + Vector3(0, 1.0, 0), -6.0, randf_range(0.6, 0.8))
+		L._sfx3d("fabric", f.global_position + Vector3(0, 1.0, 0), -6.0, randf_range(0.6, 0.8))
 		await get_tree().create_timer(0.45).timeout
 	await get_tree().create_timer(1.8).timeout
 	# темнота
 	p.frozen = true
 	p.light_on = false
-	L.drone.stop()
+	look.blackout(true)
 	L._sfx("heartbeat", -4.0)
 	await get_tree().create_timer(1.8).timeout
 	var pp: Vector3 = p.global_position
 	var fw: Vector3 = p.forward()
 	var base := atan2(fw.x, fw.z)
-	var poses := ["reach", "point", "tilt"]
-	var offs := [0.0, 0.85, -0.85]                         # прямо перед лицом и по бокам
-	var dists := [0.75, 0.95, 0.95]
+	var poses := ["tilt", "point", "slump"]
+	var offs := [0.0, 0.76, -0.76]                         # прямо перед лицом и по бокам
+	var dists := [1.04, 1.13, 1.13]
 	for k in men.size():
 		var m: Dictionary = men[k]
 		var a: float = base + offs[k]
@@ -979,18 +992,18 @@ func _finale() -> void:
 		m.cool = 99999.0
 		(m.body as StaticBody3D).process_mode = Node.PROCESS_MODE_DISABLED   # не запереть игрока
 	# свет — они вплотную
+	look.blackout(false)
 	p.light_on = true
 	p.flicker = 0.0
 	p.shake = 1.0
-	L._sfx("sting", 2.0)
+	L._sfx("bang", -4.0, 0.76)
 	L._sfx("whisper_harsh", -2.0)
 	await get_tree().create_timer(1.4).timeout
 	p.flicker = 0.25
-	L.drone.play()
 	# скрип под полом… и крышка люка сама откидывается
 	await get_tree().create_timer(1.2).timeout
 	var h: Node3D = L.get_node("Attic/Hatch")
-	L._sfx3d("click", h.global_position, -2.0, 0.6)
+	L._sfx3d("bolt", h.global_position, -2.0, 0.83)
 	await get_tree().create_timer(0.7).timeout
 	L._sfx3d("door", h.global_position, -2.0, 0.7)
 	create_tween().tween_property(h, "rotation:z", 1.75, 1.6).set_trans(Tween.TRANS_SINE)

@@ -172,7 +172,7 @@ func _set_floor(active: bool) -> void:
 			bed.stop()
 	# Фон верхних этажей запускается только после перехода из детской.
 	for layer in level.amb_layers.values():
-		if active:
+		if active or level.phase == "attic":
 			layer.stop()
 		elif not layer.playing:
 			layer.play()
