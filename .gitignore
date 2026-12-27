@@ -2483,3 +2483,15 @@
 !/audio/floor2/*.wav.import
 !/scripts/bath_attack.gd
 !/scripts/bath_attack.gd.uid
+
+# House creature and animation preview
+!/models/ghosts/House.glb
+!/models/ghosts/House.glb.import
+!/scripts/house_entity.gd
+!/scripts/house_preview.gd
+!/shaders/house_entity.gdshader
+!/scenes/house_entity.tscn
+!/scenes/house_preview.tscn
+!/scripts/house_entity.gd.uid
+!/scripts/house_preview.gd.uid
+!/shaders/house_entity.gdshader.uid

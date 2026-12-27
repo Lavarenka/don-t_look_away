@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/house_entity.gd" id="1_entity"]
+[ext_resource type="PackedScene" path="res://models/ghosts/House.glb" id="2_rig"]
+
+[node name="HouseEntity" type="Node3D"]
+script = ExtResource("1_entity")
+
+[node name="Rig" parent="." instance=ExtResource("2_rig")]

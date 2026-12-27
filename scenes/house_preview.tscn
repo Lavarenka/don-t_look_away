@@ -1,0 +1,64 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/house_preview.gd" id="1_view"]
+[ext_resource type="PackedScene" path="res://scenes/house_entity.tscn" id="2_house"]
+
+[sub_resource type="Environment" id="Studio"]
+background_mode = 1
+background_color = Color(0.093, 0.112, 0.134, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.57, 0.66, 0.8, 1)
+ambient_light_energy = 0.34
+
+[sub_resource type="StandardMaterial3D" id="Floor"]
+albedo_color = Color(0.14, 0.16, 0.18, 1)
+roughness = 0.75
+
+[sub_resource type="PlaneMesh" id="Stage"]
+material = SubResource("Floor")
+size = Vector2(80, 80)
+
+[node name="HousePreview" type="Node3D"]
+script = ExtResource("1_view")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Studio")
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("Stage")
+cast_shadow = 0
+
+[node name="Key" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-32, 44, 0)
+light_color = Color(1, 0.86, 0.73, 1)
+light_energy = 1.85
+shadow_enabled = true
+directional_shadow_max_distance = 7.0
+
+[node name="Rim" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-19, -139, 0)
+light_color = Color(0.53, 0.71, 1, 1)
+light_energy = 2.2
+shadow_enabled = true
+directional_shadow_max_distance = 7.0
+
+[node name="House" parent="." instance=ExtResource("2_house")]
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 1.4, 4.9)
+fov = 36.0
+
+[node name="Hints" type="Label" parent="."]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -56.0
+theme_override_colors/font_color = Color(0.92, 0.87, 0.76, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.05, 0.06, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 16
+text = "1  Ожидание      2  Из двери      3  Рука      4  Бросок      •      ЛКМ  Поворот      ПКМ  Высота      Колесо  Зум      F  Лицо      H  Подсказки"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
