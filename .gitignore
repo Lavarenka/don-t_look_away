@@ -2473,3 +2473,5 @@
 !/scripts/floor2_audio.gd.uid
 !/audio/floor2/*.wav
 !/audio/floor2/*.wav.import
+!/scripts/bath_attack.gd
+!/scripts/bath_attack.gd.uid

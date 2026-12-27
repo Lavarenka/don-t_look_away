@@ -93,6 +93,7 @@ var note_panel: PanelContainer
 var note_label: Label
 var fade: ColorRect
 var scare_rect: TextureRect
+var aim_dot: ColorRect
 var red_flash: ColorRect
 var grain_mat: ShaderMaterial
 var end_box: VBoxContainer
@@ -565,6 +566,7 @@ func _build_hud() -> void:
 	dot.position -= Vector2(2, 2)
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(dot)
+	aim_dot = dot
 	hint_label = _label(18, Color(0.85, 0.82, 0.75))
 	hint_label.set_anchors_preset(Control.PRESET_CENTER)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

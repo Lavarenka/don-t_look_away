@@ -43,6 +43,9 @@ func interact(tid: String) -> void:
 	if not doors.has(id):
 		return
 	var d: Dictionary = doors[id]
+	if id == "bath_in" and L.bath.exit_scare == 2:
+		L.bath.open_after_slam()
+		return
 	var to: float = d.closed if is_open(id) else d.open
 	# не закрывать дверь, если игрок стоит прямо в проёме
 	if to == d.closed:
@@ -84,7 +87,7 @@ func _creep() -> bool:
 	var pool := []
 	for id in doors:
 		var d: Dictionary = doors[id]
-		if d.locked or not d.ok.call():
+		if id == "bath_in" or d.locked or not d.ok.call():
 			continue
 		var c: Vector3 = d.center
 		if absf(c.y - 1.1 - p.y) > 1.5:             # другой этаж
