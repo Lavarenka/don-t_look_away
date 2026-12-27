@@ -27,6 +27,7 @@ var look := preload("res://scripts/floor2_look.gd").new()
 var L: Node
 var pivot: Node3D
 var tried := {}
+var handle_ready_at := {}
 var sound: Node
 var bed_glow: OmniLight3D
 var bars: Array[ColorRect] = []
@@ -109,10 +110,14 @@ func interact(id: String) -> void:
 		return
 	if id == "f_bed" and await L.bedroom.try_open():
 		return
+	if L.time_now < handle_ready_at.get(id, 0.0):
+		return
+	handle_ready_at[id] = L.time_now + 0.7
 	var pos: Vector3 = DOORS[id][0]
 	sound.hold(3.0 if id == "f_anya" else .7)
-	L._sfx3d("floor1/latch", pos, -4.0, .93)
-	L._sfx3d("creak", pos, -12.0, 1.8)
+	# Ручка упирается в запертый замок и отскакивает. Петли не двигаются.
+	L._sfx3d("floor1/latch", pos, -7.0, randf_range(.85, .96))
+	L._sfx3d("floor1/bolt", pos, -3.0, randf_range(1.12, 1.19))
 	if tried.has(id):
 		L._say("LVL_73", 2.0)
 		return
