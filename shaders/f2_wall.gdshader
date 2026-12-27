@@ -4,6 +4,8 @@ uniform sampler2D paper : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D wall : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D wall_norm : hint_normal;
 uniform sampler2D patina;
+uniform sampler2D contact_map : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform bool wet_hands = false;
 uniform sampler2D relief : hint_normal;
 uniform int finish = 0; // 0 modular hall, 1 staircase, 2 preserve original wallpaper UV
 varying vec3 wp;
@@ -56,4 +58,19 @@ void fragment(){
 	NORMAL_MAP = mix(nm,old_n,wood);
 	NORMAL_MAP_DEPTH = mix(.86,.65,wood);
 	ROUGHNESS = mix(.84-.11*stain,.38+.33*dirt,wood);
+	// Отпечатки на обоях по сторонам двери ванной. Влага впитывается в бумагу.
+	if (wet_hands && wp.z < -36.70 && wp.z > -36.84 && abs(wn.z) > .95) {
+		bool left = wp.x < -.8;
+		vec2 offset = vec2(wp.x,-h) - (left ? vec2(-1.72,-1.59) : vec2(.12,-1.33));
+		float lean = left ? .16 : -.32;
+		vec2 local = mat2(vec2(1.,lean),vec2(-lean,1.)) * offset;
+		vec2 at = local / (left ? vec2(.307,.46) : vec2(-.275,.568)) + .5;
+		float mask = texture(contact_map,at).r;
+		// На другой стороне только скользнувшие вниз кончики пальцев.
+		if (!left) mask *= 1.02*(1.-smoothstep(.26,.42,at.y));
+		float wet = smoothstep(.025,.97,mask*(1.16+.32*(grain-.5)));
+		ALBEDO *= mix(vec3(1.),vec3(.169,.193,.218),wet);
+		ROUGHNESS = mix(ROUGHNESS,.31-.095*mask,wet);
+		NORMAL_MAP_DEPTH *= 1.-.57*wet;
+	}
 }

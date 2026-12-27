@@ -14,6 +14,7 @@ var lamps := []
 var iron: StandardMaterial3D
 var brass: StandardMaterial3D
 var oak: ShaderMaterial
+var damask: ShaderMaterial
 var elapsed := 0.0
 var quality := 0
 
@@ -51,7 +52,7 @@ func _paper(kind: int, atlas: Texture2D = null) -> ShaderMaterial:
 func _rooms() -> void:
 	var boards := _surface(OAK,0)
 	var ceiling := _surface(PLASTER,1)
-	var damask := _paper(0)
+	damask = _paper(0)
 	for part in level.get_children():
 		var key := String(part.name)
 		if not key.begins_with("F2"): continue
@@ -184,6 +185,10 @@ func _pendant(top: Vector3, watts: float, range_m: float, shadow: bool) -> void:
 	light.light_volumetric_fog_energy = .55
 	light.light_size = .055
 	lamps.append({"light":light,"glow":glow,"watts":watts,"timeout":randf_range(3.,7.),"dip":0.0})
+
+func leave_handprints() -> void:
+	damask.set_shader_parameter("contact_map",preload("res://textures/witness/contact.jpg"))
+	damask.set_shader_parameter("wet_hands",true)
 
 func enter() -> void:
 	level.grain_mat.set_shader_parameter("upstairs",1.)

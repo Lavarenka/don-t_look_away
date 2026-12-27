@@ -128,7 +128,14 @@ func inspect(id: String) -> void:
 	sheet.scale = Vector2.ONE*.94
 	create_tween().tween_property(sheet,"scale",Vector2.ONE,.17).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	level._sfx("living/paper0",-13.,.93)
-	seen[inspect_id] = true
+	_remember(inspect_id)
+
+func _remember(i: int) -> void:
+	if seen[i]: return
+	seen[i] = true
+	# Пока игрок смотрит на третий снимок, стена за его спиной ещё вне кадра.
+	if i == 2:
+		level.floor2.look.leave_handprints()
 
 func _input(event: InputEvent) -> void:
 	if inspect_id < 0: return
@@ -166,7 +173,7 @@ func _process(delta: float) -> void:
 			watched = 0.
 		if focus >= 0:
 			watched += delta
-			if watched >= .85: seen[focus] = true
+			if watched >= .85: _remember(focus)
 		return
 
 	# До первого появления из кадра должна уйти вся стена со снимками.
