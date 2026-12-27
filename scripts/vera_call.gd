@@ -390,11 +390,14 @@ func _to_reach() -> void:
 	ba.bone_name = "mixamorig_LeftHand"
 	vera.sk.add_child(ba)
 	ba.add_child(pin)
-	pin.position = Vector3(0, 0.09, 0.03)
+	# В локальных осях запястья V2. Петля выступает из щели между пальцами.
+	pin.position = Vector3(-.081, .17, .10)
+	pin.rotation = Vector3(1.12, .24, .34)
 	var glint := OmniLight3D.new()                   # еле заметный блик — чтобы в её руке было что-то видно
 	glint.light_color = Color(0.8, 0.85, 1.0)
-	glint.light_energy = 0.3
-	glint.omni_range = 0.5
+	glint.position = Vector3(-.055, .044, .046)
+	glint.light_energy = .17
+	glint.omni_range = .26
 	pin.add_child(glint)
 	_call_t = 1.2
 	await get_tree().create_timer(1.5).timeout
@@ -404,33 +407,35 @@ func _to_reach() -> void:
 			_pin_target = t
 
 
-## Шпилька Веры: тонкая тёмная проволока, согнутая пополам (будет отмычкой).
+## Шпилька Веры: потемневшая латунная проволока, согнутая пополам (будет отмычкой).
 func _make_pin() -> Node3D:
 	var n := Node3D.new()
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.12, 0.11, 0.1)
-	m.metallic = 0.85
-	m.roughness = 0.35
+	m.albedo_color = Color(.62, .46, .28)
+	m.metallic = .67
+	m.roughness = .29
 	for s in [-1.0, 1.0]:
 		var c := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.0018
-		cm.bottom_radius = 0.0018
-		cm.height = 0.09
-		cm.radial_segments = 6
+		cm.top_radius = .0023
+		cm.bottom_radius = .0016
+		cm.height = .112
+		cm.radial_segments = 10
 		c.mesh = cm
 		c.material_override = m
 		n.add_child(c)
-		c.position = Vector3(s * 0.003, 0.0, 0)
-		c.rotation.z = s * 0.06
+		c.position = Vector3(s * .006, 0, 0)
+		c.rotation.z = s * .048
 	var tip := MeshInstance3D.new()
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.002
-	tm.outer_radius = 0.0045
+	tm.inner_radius = .006
+	tm.outer_radius = .011
+	tm.rings = 24
+	tm.ring_segments = 10
 	tip.mesh = tm
 	tip.material_override = m
 	n.add_child(tip)
-	tip.position = Vector3(0, 0.045, 0)
+	tip.position = Vector3(0, .063, 0)
 	tip.rotation.x = PI / 2
 	return n
 

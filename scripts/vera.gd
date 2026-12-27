@@ -1,12 +1,16 @@
 extends Node3D
-## Призрак бабушки Веры («The Haggard Witch», Azura_SQ, CC BY; упрощена, скелет и веса — наши,
-## сделаны из скелета Ани, поэтому все анимации Ани перенесены на неё: tools/retarget_vera.gd).
-## Есть челюсть: set_mouth(0..1) — рот раскрывается (крик).
-##
-## Анимации: idle, zidle, walk, run, reach — как у Ани (spirit.gd).
-
+## Вера. The Haggard Witch, Azura_SQ (CC BY). Исходный риг сохранён в vera.glb.
+## Вторая версия использует тот же набор имён, но новые плечи, локти, запястья и челюсть.
 const ANIMS := ["idle", "zidle", "walk", "run", "reach"]
-const TINT := Color(0.8, 0.78, 0.78)       ## чуть темнее и холоднее, «в тени»
+const TINT := Color(0.84, 0.84, 0.86)       ## чуть темнее и холоднее, «в тени»
+
+const REACH := {
+	"LeftArm": Vector3(-.12, -.08, .52),
+	"LeftForeArm": Vector3(-.1, -.14, .94),
+	"LeftHand": Vector3(.06, .16, -.17),
+	"LeftHandIndex1": Vector3(0, 0, .08),
+}
+static var _library: AnimationLibrary
 
 var model: Node3D
 var sk: Skeleton3D
@@ -21,18 +25,13 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	model = load("res://models/vera/vera.glb").instantiate()
+	model = load("res://models/vera/VeraV2.glb").instantiate()
 	add_child(model)
 	sk = model.find_children("*", "Skeleton3D", true, false)[0]
 	ap = AnimationPlayer.new()
 	sk.get_parent().add_child(ap)
 	ap.root_node = ap.get_path_to(sk.get_parent())
-	var lib := AnimationLibrary.new()
-	for n in ANIMS:
-		var a: Animation = load("res://models/vera/anim_%s.res" % n)
-		a.loop_mode = Animation.LOOP_LINEAR if n != "reach" else Animation.LOOP_NONE
-		lib.add_animation(n, a)
-	ap.add_animation_library("g", lib)
+	ap.add_animation_library("g", _clips())
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		var src := (mi as MeshInstance3D).get_active_material(0) as BaseMaterial3D
 		mat = ShaderMaterial.new()
@@ -52,10 +51,58 @@ func _ready() -> void:
 	play("idle")
 
 
+## Перенесённые с Ани повороты рук рассчитаны на другой локоть.
+## Остальные дорожки оставляем. Копии для всех появлений Веры готовим один раз.
+func _clips() -> AnimationLibrary:
+	if _library != null:
+		return _library
+	_library = AnimationLibrary.new()
+	for n in ANIMS:
+		var a: Animation = load("res://models/vera/anim_%s.res" % n).duplicate()
+		a.loop_mode = Animation.LOOP_NONE if n == "reach" else Animation.LOOP_LINEAR
+		_arms(a, n)
+		_library.add_animation(n, a)
+	return _library
+
+
+func _arms(a: Animation, clip: String) -> void:
+	for side in ["Left", "Right"]:
+		var prefix: String = "Skeleton3D:mixamorig_" + side
+		var leg := a.find_track(NodePath(prefix + "UpLeg"), Animation.TYPE_ROTATION_3D)
+		var stride := clip in ["walk", "run"] and leg >= 0
+		var hip_rest := sk.get_bone_rest(sk.find_bone("mixamorig_" + side + "UpLeg")).basis
+		for part in ["Shoulder", "Arm", "ForeArm", "Hand"]:
+			var path := NodePath(prefix + part)
+			var track := a.find_track(path, Animation.TYPE_ROTATION_3D)
+			if track >= 0:
+				a.remove_track(track)
+				if track < leg:
+					leg -= 1
+			track = a.add_track(Animation.TYPE_ROTATION_3D)
+			a.track_set_path(track, path)
+			var bone := sk.find_bone("mixamorig_" + side + part)
+			var rest := sk.get_bone_rest(bone).basis.get_rotation_quaternion()
+			var samples := ceili(a.length * 20.0) if stride or clip == "reach" else 0
+			for k in samples + 1:
+				var t := a.length * k / maxi(samples, 1)
+				var offset := Vector3.ZERO
+				if clip == "reach" and side == "Left":
+					offset = REACH.get(side + part, Vector3.ZERO) * smoothstep(0.0, 1.08, t)
+				elif stride:
+					var thigh := Basis(a.rotation_track_interpolate(leg, t))
+					var swing := clampf((thigh * hip_rest.inverse()).get_euler().x, -.65, .65)
+					var sign_side := 1.0 if side == "Left" else -1.0
+					if part == "Arm":
+						offset.z = sign_side * (.13 + .68 * swing)
+					elif part == "ForeArm":
+						offset.z = sign_side * ((.77 if clip == "run" else .26) + .2 * swing)
+				a.rotation_track_insert_key(track, t, rest * Quaternion.from_euler(offset))
+
+
 ## Тянет к игроку левую руку (скрюченные пальцы вперёд) / опускает.
 ## Своя поза, не анимация Ани: у той руки «под рукава» и на Вере выходят перекрученными.
 func reach(on := true) -> void:
-	pose.target = {"LeftForeArm": Vector3(0, 0, 1.0), "LeftHand": Vector3(0, 0, 0.2)} if on else {}
+	pose.target = REACH.duplicate() if on else {}
 
 
 ## Нагнетание 0..1: темнеет, ореол по краю ярче.

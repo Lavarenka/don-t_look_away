@@ -887,8 +887,8 @@ func _start_peek() -> void:
 	floor_light.light_energy = 1.1
 	peek.visible = true
 	peek.play("idle", 0.35, 0.0)
-	peek.pose.target = {"LeftForeArm": Vector3(0, 0, 1.0), "LeftHand": Vector3(0, 0, 0.2),
-		"Spine": Vector3(0, 0, -0.3), "Spine1": Vector3(0, 0, -0.15), "Head": Vector3(0, 0, 0.35)}
+	peek.reach(true)
+	peek.pose.target.merge({"Spine": Vector3(0, 0, -0.3), "Spine1": Vector3(0, 0, -0.15), "Head": Vector3(0, 0, 0.35)})
 	peek.pose.snap()
 	for mi in peek.find_children("*", "MeshInstance3D", true, false):
 		var m := (mi as MeshInstance3D).material_override as ShaderMaterial

@@ -1792,6 +1792,14 @@
 !/models/vera/anim_zidle.res
 !/models/vera/vera.glb
 !/models/vera/vera.glb.import
+!/models/vera/VeraV2.glb
+!/models/vera/VeraV2.glb.import
+!/models/vera/VeraColor.png
+!/models/vera/VeraColor.png.import
+!/models/vera/VeraNormal.png
+!/models/vera/VeraNormal.png.import
+!/models/vera/VeraSurface.png
+!/models/vera/VeraSurface.png.import
 !/models/vera/vera_Image_0.jpg
 !/models/vera/vera_Image_0.jpg.import
 !/models/vera/vera_Image_1.jpg
