@@ -788,6 +788,11 @@ func _sfx3d(n: String, pos: Vector3, db := 0.0, pitch := 1.0, force := false) ->
 
 
 func _on_step() -> void:
+	if phase == "floor2" and not hush and not bedroom.sealed:
+		var tiled := player.global_position.z < -38.42
+		var step: String = living_audio.variant("step" if tiled else "floor",4)
+		_sfx("floor1/"+step,-7. if tiled else -8.,randf_range(1.08,1.17) if tiled else randf_range(.93,1.02))
+		return
 	if phase == "attic":
 		_sfx(living_audio.variant("step",4), -9.0, randf_range(.96,1.04), true)
 		return
@@ -1783,7 +1788,7 @@ func _process(delta: float) -> void:
 		door_spill.light_energy = el.light_energy * 0.48
 
 	# случайные звуки дома
-	if phase != "attic" and not living_audio.first_floor() and time_now > next_amb and phase != "end" and player.global_position.z < 0.0 and living_audio.attenuation < 0.5:
+	if phase not in ["attic","floor2"] and not living_audio.first_floor() and time_now > next_amb and phase != "end" and player.global_position.z < 0.0 and living_audio.attenuation < 0.5:
 		next_amb = time_now + randf_range(10.0, 20.0)
 		var r := randf()
 		var p: Vector3 = player.global_position + Vector3(randf_range(-6, 6), 1.5, randf_range(-6, 6))

@@ -2467,3 +2467,9 @@
 !/shaders/f2_print.gdshaderinc.uid
 !/textures/witness/*.jpg
 !/textures/witness/*.jpg.import
+
+# Second floor recordings
+!/scripts/floor2_audio.gd
+!/scripts/floor2_audio.gd.uid
+!/audio/floor2/*.wav
+!/audio/floor2/*.wav.import

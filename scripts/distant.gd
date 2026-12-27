@@ -8,7 +8,6 @@ var L: Node
 var events := [
 	{"snd": "far_moan", "phases": ["key", "door"], "pos": Vector3(0.0, 1.5, -11.0), "after": 25.0},
 	{"snd": "far_whisper", "phases": ["corridor"], "pos": Vector3(0.3, 1.3, -20.0), "after": 18.0},
-	{"snd": "far_scream", "phases": ["floor2"], "pos": Vector3(7.5, -2.0, -35.5), "after": 30.0},
 ]
 var _t := {}
 

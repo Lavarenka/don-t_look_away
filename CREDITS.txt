@@ -143,3 +143,10 @@
 Второй этаж — материалы Poly Haven, CC0 1.0 (2K, albedo / normal GL / ARM)
 https://polyhaven.com/a/plastered_wall_04
 https://polyhaven.com/a/old_wooden_floor_01
+
+Холл и ванная второго этажа · audio/floor2
+- tap, drain, stir — Breviceps, Faucet + sink + drain gurgling, CC0, https://freesound.org/people/Breviceps/sounds/458401/
+- drip0–2 — ProductionNow, Water Going Down the Drain and Drips, CC0, https://freesound.org/people/ProductionNow/sounds/223050/
+- wall, shaft — Grez1 и RutgerMuller (CC0, см. выше) вместе с записями InMotionAudio и SoundBits.
+- glass, draught, sob, pipe, scrape — Sonniss GDC 2026, The Noisery, SoundBits, InMotionAudio (условия выше).
+  Монтаж, фильтрация, изменение высоты, уровня, отражений и переходов на петлях.

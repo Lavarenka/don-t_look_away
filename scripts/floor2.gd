@@ -27,7 +27,7 @@ var look := preload("res://scripts/floor2_look.gd").new()
 var L: Node
 var pivot: Node3D
 var tried := {}
-var next_ev := 14.0
+var sound: Node
 var bed_glow: OmniLight3D
 var bars: Array[ColorRect] = []
 
@@ -110,7 +110,8 @@ func interact(id: String) -> void:
 	if id == "f_bed" and await L.bedroom.try_open():
 		return
 	var pos: Vector3 = DOORS[id][0]
-	L._sfx3d("click", pos, -6.0, 0.8)
+	sound.hold(3.0 if id == "f_anya" else .7)
+	L._sfx3d("floor1/latch", pos, -4.0, .93)
 	L._sfx3d("creak", pos, -12.0, 1.8)
 	if tried.has(id):
 		L._say("LVL_73", 2.0)
@@ -124,7 +125,7 @@ func interact(id: String) -> void:
 		await get_tree().create_timer(1.1).timeout
 		for t in [0.0, 0.45, 0.45]:
 			await get_tree().create_timer(t).timeout
-			L._sfx3d("knock", pos, -2.0, 1.1)
+			L._sfx3d("floor1/" + L.living_audio.variant("knock",3), pos, -3.0, 1.04)
 
 
 # ---------------- катсцена спуска ----------------
@@ -250,6 +251,10 @@ func descend() -> void:
 func _start_floor() -> void:
 	var p = L.player
 	L.phase = "floor2"
+	if not sound:
+		sound = preload("res://scripts/floor2_audio.gd").new()
+		add_child(sound)
+		sound.start(L)
 	SETTINGS.reach(5)
 	p.velocity = Vector3.ZERO
 	p.set_physics_process(true)
@@ -293,31 +298,3 @@ func _process(delta: float) -> void:
 	elif bd < 2.8 and bed_glow.light_energy > 0.0:
 		bed_glow.light_energy = 0.0
 		L._sfx3d("click", Vector3(-5.1, Y2 + 0.5, (HZ0 + HZ1) / 2), -12.0, 0.9)
-	next_ev -= delta
-	if next_ev > 0.0:
-		return
-	next_ev = randf_range(15.0, 28.0)
-	match randi() % 5:
-		0:      # шаги над головой — кто-то ходит по чердаку
-			var x := randf_range(-3.0, 2.0)
-			for i in 6:
-				L._sfx3d("step%d" % (i % 4), Vector3(x + i * 0.6, -0.1, pp.z + randf_range(-0.5, 0.5)), -4.0, 0.75)
-				await get_tree().create_timer(0.7).timeout
-		1:      # кто-то дёргает ручку запертой двери изнутри
-			var ids := DOORS.keys()
-			var pos: Vector3 = DOORS[ids[randi() % ids.size()]][0]
-			for i in 3:
-				L._sfx3d("click", pos, -4.0, randf_range(0.7, 0.9))
-				await get_tree().create_timer(0.18).timeout
-			L._sfx3d("creak", pos, -10.0, 1.6)
-		2:      # стук изнутри комнаты
-			var pos2: Vector3 = DOORS[DOORS.keys()[randi() % DOORS.size()]][0]
-			for t in [0.0, 0.6, 0.6]:
-				await get_tree().create_timer(t).timeout
-				L._sfx3d("knock", pos2, -6.0, 0.85)
-		3:      # половица скрипнула за спиной
-			var back: Vector3 = -L.player.forward()
-			back.y = 0.0
-			L._sfx3d("beam_creak", pp + back.normalized() * 2.0 + Vector3(0, 0.05, 0), -6.0, 1.2)
-		4:      # шёпот
-			L._sfx("whisper", -14.0, 0.8)

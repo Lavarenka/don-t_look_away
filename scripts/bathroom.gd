@@ -55,7 +55,6 @@ var exit_scare := 0       ## 0 — ещё нет, 1 — дверь захлоп�
 var mistakes := 0
 var digits := [0, 0, 0]
 var sel := 0
-var next_drip := 2.0
 
 var door_pivot: Node3D
 var door_angle := 1.6
@@ -354,11 +353,13 @@ func _build_props() -> void:
 	steam.emitting = false
 	L.add_child(steam)
 	water_snd = AudioStreamPlayer3D.new()
-	var ws: AudioStreamWAV = load("res://audio/water_run.wav")
+	var ws: AudioStreamWAV = load("res://audio/floor2/tap.wav").duplicate()
 	ws.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	ws.loop_end = int(ws.get_length() * ws.mix_rate)
 	water_snd.stream = ws
 	water_snd.volume_db = -6.0
+	water_snd.unit_size = 1.85
+	water_snd.max_db = -5.0
 	water_snd.position = TAP
 	L.add_child(water_snd)
 	_build_drawer()
@@ -656,13 +657,14 @@ func _try_code() -> void:
 		_open_drawer()
 		return
 	mistakes += 1
+	L.floor2.sound.hold(3.5)
 	L._sfx3d("clink", LOCK, -6.0, 1.4)
 	L._say("B_LOCK_WRONG", 2.5)
 	await get_tree().create_timer(0.7).timeout
 	match (mistakes - 1) % 3:
 		0:
 			# трубы стонут, по чёрной воде идёт рябь
-			L._sfx3d("pipes", TAP + Vector3(0, -0.5, 0), 2.0)
+			L._sfx3d("floor2/pipe", TAP + Vector3(0, -0.5, 0), 0., .71)
 			L.player.flicker = 0.8
 			L.player.shake = 0.3
 			var tw := create_tween()
@@ -715,7 +717,7 @@ func interact(id: String) -> void:
 			if has_hook:
 				_drain()
 			else:
-				L._sfx3d("drip", TUB + Vector3(0, 0.7, 0), -4.0, 0.6)
+				L._sfx3d("floor2/drip1", TUB + Vector3(0, 0.7, 0), -6.0, .87)
 				L._say("B_TUB0", 4.5)
 		"b_key":
 			key_taken = true
@@ -751,7 +753,8 @@ func unlock() -> void:
 	if unlocked:
 		return
 	unlocked = true
-	L._sfx3d("click", door_pivot.global_position + Vector3(0, 1, 0), -2.0, 0.7)
+	L.floor2.sound.hold(2.3)
+	L._sfx3d("floor1/latch", door_pivot.global_position + Vector3(0, 1, 0), -2.0, 0.7)
 	await get_tree().create_timer(0.8).timeout
 	L._sfx3d("creak", door_pivot.global_position + Vector3(0, 1, 0), -4.0, 0.7)
 	create_tween().tween_property(door_pivot, "rotation:y", door_angle, 3.2).set_trans(Tween.TRANS_SINE)
@@ -763,8 +766,9 @@ func _run_water() -> void:
 	run_t = 0.0
 	stream.visible = true
 	steam.emitting = true
+	L.floor2.sound.hold(.55)
 	water_snd.play()
-	L._sfx3d("pipes", TAP + Vector3(0, -0.5, 0), -10.0, 1.3)
+	L._sfx3d("floor2/pipe", TAP + Vector3(0, -0.5, 0), -8.0, 1.14)
 
 
 func _stop_water() -> void:
@@ -772,11 +776,14 @@ func _stop_water() -> void:
 	stream.visible = false
 	steam.emitting = false
 	water_snd.stop()
-	L._sfx3d("pipes", TAP + Vector3(0, -0.5, 0), -2.0, 0.8)
+	L._sfx3d("floor2/pipe", TAP + Vector3(0, -0.5, 0), -5.0, .84)
+	L.floor2.sound.tap_closed()
 
 
 ## Слив: вода уходит, из ванны поднимается Аня, на дне — ключ.
 func _drain() -> void:
+	L.floor2.sound.hold(14.)
+	if running: _stop_water()
 	drained = true
 	hair.visible = false
 	hair_eye.visible = false
@@ -787,7 +794,7 @@ func _drain() -> void:
 	L.busy = true
 	L._sfx("clink", -6.0, 0.7)
 	await get_tree().create_timer(0.8).timeout
-	L._sfx3d("gurgle", TUB + Vector3(0, 0.5, 0), 2.0)
+	L._sfx3d("floor2/drain", TUB + Vector3(0, 0.5, 0), -10.0)
 	var tw := create_tween()
 	tw.tween_property(water, "position:y", TUB.y + WATER_LOW, 6.0).set_trans(Tween.TRANS_SINE)
 	tw.parallel().tween_property(water, "scale", Vector3(0.82, 1, 0.9), 6.0)   # ко дну ванна уже
@@ -811,7 +818,7 @@ func _drain() -> void:
 	var rise := create_tween()
 	rise.tween_property(g, "global_position:y", TUB.y + 0.22, 2.0).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	await rise.finished
-	L._sfx("sting", 0.0, 0.9)
+	L._sfx3d("floor2/stir", TUB + Vector3.UP*.5, -7., 1.26)
 	L._sfx("scream", -8.0, 1.2)
 	g.scream(0.8)
 	L.player.shake = 0.6
@@ -831,12 +838,6 @@ func _process(delta: float) -> void:
 		_update_exit_scare()
 	if not drained:
 		_under_water(delta)
-	# капает кран (слышно и из холла)
-	if not running and not drained:
-		next_drip -= delta
-		if next_drip <= 0.0:
-			next_drip = randf_range(1.5, 3.5)
-			L._sfx3d("drip", TAP + Vector3(0, -0.15, -0.1), -6.0, randf_range(0.9, 1.15))
 	if running:
 		run_t += delta
 		fog = minf(1.0, fog + delta / 6.0)
@@ -968,7 +969,7 @@ func _under_water(delta: float) -> void:
 	_move_t = randf_range(14.0, 24.0)
 	var wm := water.material_override as ShaderMaterial
 	var z0 := randf_range(0.45, 0.6) * (1.0 if randf() < 0.5 else -1.0)
-	L._sfx3d("gurgle", TUB + Vector3(0, 0.45, 0), -14.0, 0.6)
+	L._sfx3d("floor2/stir", TUB + Vector3(0, 0.45, 0), -10.0, .78)
 	var tw := create_tween().set_parallel()
 	tw.tween_method(func(v: float): wm.set_shader_parameter("shape_a", v), 0.0, 0.85, 1.2)
 	tw.tween_method(func(v: float): wm.set_shader_parameter("shape_pos", Vector2(sin(v * 3.0) * 0.08, v)), z0, -z0, 4.5).set_trans(Tween.TRANS_SINE)
@@ -1024,15 +1025,14 @@ func _exit_ghost() -> void:
 	# 1. дверь открылась — она уже летит на тебя, без паузы
 	g.play_from("reach", 1.2, 1.8)
 	g.scream(2.2)
-	L._sfx("sting", 2.0, 1.0, true)
-	L._sfx("scream", 2.0, 1.15, true)
+	L._sfx("scream", -5.0, 1.15, true)
 	L._sfx("heartbeat", 0.0, 1.3, true)
 	var hit := Vector3(p.global_position.x, Y2, p.global_position.z) - dir * 0.45
 	var tw := create_tween()
 	tw.tween_property(g, "global_position", hit, 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	await tw.finished
 	# 3. удар: сбивает с ног — падаешь навзничь, камера у самого пола смотрит вверх
-	L._sfx("thump", 4.0, 0.7, true)
+	L._sfx("thump", -3.0, 0.7, true)
 	L._sfx("bang", -2.0, 0.6, true)
 	p.shake = 1.4
 	L.red_flash.color.a = 0.45
@@ -1051,7 +1051,7 @@ func _exit_ghost() -> void:
 	create_tween().tween_property(L.red_flash, "color:a", 0.15, 0.6)
 	await get_tree().create_timer(0.45).timeout
 	L._sfx("tinnitus", -6.0, 1.0, true)
-	L._sfx("whisper_harsh", -2.0, 0.7, true)
+	L._sfx("whisper_harsh", -10.0, 0.7, true)
 	# фонарь стробит — с каждой вспышкой она ниже и ближе
 	for k in 3:
 		p.flicker = 0.13
@@ -1063,7 +1063,7 @@ func _exit_ghost() -> void:
 		await get_tree().create_timer(0.3).timeout
 	# 5. бросается в лицо — темнота
 	g.scream(0.3)
-	L._sfx("scream", 3.0, 0.8, true)
+	L._sfx("scream", -4.0, 0.8, true)
 	var tw2 := create_tween().set_parallel()
 	tw2.tween_property(g, "global_position", floor_p - dir * 0.55, 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw2.tween_property(g, "rotation:x", 1.05, 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
@@ -1117,12 +1117,12 @@ func _free_dist(p: Node3D, d: Vector3, want: float) -> float:
 
 
 func _mirror_ghost() -> void:
-	L._sfx("heartbeat", -4.0)
+	L.floor2.sound.hold(5.)
+	L._sfx("heartbeat", -8.0)
 	var tw := create_tween()
 	tw.tween_property(fig_mat, "albedo_color:a", 0.75, 0.9)
 	await get_tree().create_timer(1.6).timeout
-	L._sfx("whisper_harsh", -2.0)
-	L._sfx("sting", -6.0)
+	L._sfx3d("whisper_harsh", MIRROR_C, -10.0, .93)
 	L.player.flicker = 1.8
 	_candle(false)
 	fig_mat.albedo_color.a = 0.0
