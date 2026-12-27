@@ -161,31 +161,34 @@ func _pose(t: float) -> void:
 	var eye := cam.global_position
 	var view := cam.global_basis
 	var stage := Vector3(bath.INNER_C.x-.07,bath.Y2+1.41,bath.INNER_C.z+.26)
-	# После удара лицо остаётся над игроком. Кисти опираются по сторонам головы.
-	var dist := .36+.285*smoothstep(0.,1.,fall)-.225*lean-.245*rush
+	# После удара лицо остаётся над игроком. При откидывании не выходим за длину рук (около 51 см от плеча).
+	var dist := .245+.035*smoothstep(0.,1.,fall)-.055*lean-.076*rush
 	var target := eye-view.z*dist+view.y*(.015-.025*fall+.025*rush)
 	var face := stage.lerp(target,flight)+Vector3.UP*.047*sin(PI*flight)
-	var tilt := .06+1.08*smoothstep(.0,1.,fall)-.14*lean+.06*rush
+	var tilt: float = p.head.rotation.x+.06-.105*lean+.04*rush
 	var roll := -.17+.25*flight-.215*smoothstep(1.86,2.04,t)+.08*rush
 	var rot := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.BACK,roll)
 	g.global_transform = Transform3D(rot,face-rot*eyes)
 	g.mouth = .12+.87*flight-.82*smoothstep(1.42,1.98,t)+.83*rush
 	g.grimace = g.mouth
+	if g.v3:
+		g.face.claw = .42*smoothstep(.85,STRIKE,t)
 	g.set_shiver(.12+.25*g.mouth)
 	if g.hair_sim:
 		g.hair_sim.influence = .105*smoothstep(1.52,2.2,t)*(1.-rush)
 	lamp.global_position = face+view.z*minf(.31,dist*.79)+view.x*.088+view.y*.035
-	lamp.light_energy = (.86+.18*flight-.64*rush)*(1.-.84*recoil)
+	lamp.light_energy = (.86-.23*flight-.28*rush)*(1.-.84*recoil)
 	for i in wrists.size():
 		var side := view.x*(-1. if i==0 else 1.)
 		var h := wrists[i]
 		var reach := smoothstep(.55+i*.065,.91,t)
 		var hand := face+side*(.20+.10*reach)+rot.z*(.12+.24*reach)-rot.y*(.5-.39*reach)
-		var grasp := smoothstep(.76,STRIKE,t)
-		var palm := eye+side*(.158+.036*fall)-view.z*(.17+.055*fall)-view.y*(.06+.065*fall)
+		var grasp := smoothstep(.745,STRIKE,t)
+		# Запястья под ушами, пальцы огибают голову к затылку.
+		var palm := eye+side*.105+view.z*.012-view.y*.055
 		h.target = hand.lerp(palm,grasp)
-		h.fingers = view.z+view.y*.25-side*.08
+		h.fingers = view.z+view.y*.19-side*.11
 		h.palm = -side
 		h.grip = reach
-		h.pole = side-rot.y*.95
+		h.pole = side-rot.y*.52
 		h.weight = 1.
