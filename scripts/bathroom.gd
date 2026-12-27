@@ -51,6 +51,7 @@ var _shard_seen := false
 var _move_t := 12.0                  ## когда под водой снова что-то шевельнётся
 var key_taken := false
 var has_bedkey := false
+var exit_attack: Node
 var exit_scare := 0       ## 0 — ещё нет, 1 — дверь захлопнется, 4 — захлопывается, 2 — ждёт за дверью, 3 — было
 var mistakes := 0
 var digits := [0, 0, 0]
@@ -986,21 +987,23 @@ func _update_exit_scare() -> void:
 	var slam := create_tween()
 	slam.tween_property(inner_pivot,"rotation:y",INNER_CLOSED,.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await slam.finished
-	exit_scare = 2
-	L.doors.lock("bath_in",false)
 	L._sfx3d("door", INNER_C, 2.0, 1.3)
 	L._sfx("bang", -4.0, 0.9)
 	L.player.shake = 0.35
 	L.player.flicker = 0.4
 	_candle(false)
+	exit_attack = preload("res://scripts/bath_attack.gd").new()
+	add_child(exit_attack)
+	await exit_attack.prepare(self)
+	exit_scare = 2
+	L.doors.lock("bath_in",false)
 
 
 func open_after_slam() -> void:
 	if exit_scare != 2 or L.busy: return
 	exit_scare = 3
-	var scene := preload("res://scripts/bath_attack.gd").new()
-	add_child(scene)
-	scene.run(self)
+	exit_attack.run()
+	exit_attack = null
 
 
 func _mirror_ghost() -> void:
