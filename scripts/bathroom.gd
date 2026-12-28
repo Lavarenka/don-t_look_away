@@ -151,29 +151,21 @@ func _build_room() -> void:
 	moon.position = Vector3(2.4, Y2 + 2.3, -41.1)
 	L.add_child(moon)
 	moon.look_at(Vector3(-1.2, Y2, -40.4))
-	var night := MeshInstance3D.new()
-	var nq := QuadMesh.new()
-	nq.size = Vector2(3.4, 3.4)        # с запасом: под углом из окна не видно, что за ним
-	night.mesh = nq
+	# Тёмная ниша за стеклом. Оставляем место для силуэта и закрываем боковой обзор.
 	var nm := StandardMaterial3D.new()
 	nm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	nm.albedo_color = Color(.085, .155, .205)
-	night.material_override = nm
-	night.position = Vector3(1.45, Y2 + 1.4, -41.07)
-	night.rotation.y = -PI / 2
-	night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # лунный свет проходит в окно
-	L.add_child(night)
-	# вплотную за стеклом (внутри толщины стены) — ещё одна «ночь»: под любым углом за окном только темнота
-	var night2 := MeshInstance3D.new()
-	var nq2 := QuadMesh.new()
-	nq2.size = Vector2(1.6, 1.75)
-	night2.mesh = nq2
-	night2.material_override = nm
-	night2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	night2.position = Vector3(1.235, Y2 + 1.55, -41.06)
-	night2.rotation.y = -PI / 2
-	L.add_child(night2)
 	nm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for side in [-1, 0, 1]:
+		var night := MeshInstance3D.new()
+		var pane := QuadMesh.new()
+		pane.size = Vector2(1.66 if side == 0 else .94, 3.04)
+		night.mesh = pane
+		night.material_override = nm
+		night.position = Vector3(2.13 if side == 0 else 1.67, Y2 + 1.55, -41.06 + side * .82)
+		night.rotation.y = -PI / 2 if side == 0 else 0.
+		night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		L.add_child(night)
 	# два окна в западной стене смотрят прямо в стены комнаты Веры — за ними тоже только ночь
 	for wz in [-40.27, -37.70]:
 		var nw := MeshInstance3D.new()

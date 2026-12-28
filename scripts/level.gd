@@ -378,6 +378,7 @@ func _ready() -> void:
 	memories = preload("res://scripts/foyer_case.gd").new()
 	add_child(memories)
 	memories.setup(self)
+	preload("res://scripts/house_sightings.gd").new().setup(self)
 	player.mouse_sens *= SETTINGS.get_sens()
 	SETTINGS.apply_general()
 	_lt("бегущая девочка, настройки")
