@@ -6,19 +6,19 @@ extends Node3D
 ## Мини-игра «поймай щелчок» (шпилькой-невидимкой, крупным планом):
 ##   мышь влево-вправо — шпилька ходит в скважине, как стрелка; где-то спрятано «нужное место».
 ##   Чем ближе к нему — тем чаще и громче тикают штифты и дрожит шпилька. Попал — отчётливый щелчок,
-##   шпилька вздрагивает: жми ЛКМ (или E / пробел; есть ещё полсекунды) — личинка проворачивается,
+##   шпилька вздрагивает: жми ЛКМ (или E / пробел; пока не затих щелчок) — личинка проворачивается,
 ##   дужка выскакивает, замок падает на пол, накладка откидывается — камера к следующему замку.
 ##   Нажал мимо — шпилька срывается с дребезгом, «нужное место» чуть сдвигается, а изнутри бьют
 ##   в дверцу. ПКМ — отойти (открытые замки так и остаются открытыми).
-## Скример — на успешном открытии третьего замка. Дом вырывается из тайника,
-## хватает Мишу и после двух попыток вырваться затягивает его за дверцы.
-## ARMS_ENDING = false — без скримера: три замка — и дверцы открываются (_open → _on_open).
+## «Последняя ошибка» — верный клик на третьем замке запускает удар без анимации открытия.
+## Затем падение на спину, захват ног, Вера у свечи и три щелчка снаружи.
+## HOUSE_ENDING = false — без скримера: три замка — и дверцы открываются (_open → _on_open).
 ## Прежний тайник (простые дверцы, «держи ЛКМ», обманка) — scripts/vera_safe_v10.gd,
 ## переключатель SAFE_V2 в vera_call.gd.
 
-const ARMS_ENDING := true            ## false — без скримера: три замка — и тайник открыт
-const WIN := [0.07, 0.06, 0.05]      ## «нужное место» шпильки у замков 1..3: ± рад
-const GRACE := 0.5                   ## после щелчка столько секунд можно жать ЛКМ
+const HOUSE_ENDING := true            ## false — без скримера: три замка — и тайник открыт
+const WIN := [0.07, 0.06, 0.034]      ## «нужное место» шпильки у замков 1..3: ± рад
+const GRACE := [.5, .5, .32]         ## время подтверждения после щелчка, по замкам
 const NEAR := 0.4                    ## ближе этого (рад) к нужному месту штифты тикают чаще и громче
 const CAM_D := 0.15                  ## камера — на таком расстоянии от скважины
 const LAMP_E := 0.75                 ## свеча у замка (крупный план)
@@ -59,13 +59,13 @@ var _near := 0.0
 var _jolt := 0.0
 var _lockout := 0.0
 var _tick_t := 0.0
-var _fails := 0
+var _nudge_tw: Tween
 var ui: CanvasLayer
 var black: ColorRect
 var help: Label
 var lamp: OmniLight3D
 var glint: OmniLight3D       ## блик на металле — только слой GLINT_LAYER (дерево от него не бликует)
-# финал с руками
+
 
 ## center — середина стены за картиной, n — нормаль из стены, s — размер картины (ш×в)
 func setup(level: Node, room: Node, center: Vector3, n: Vector3, s: Vector2) -> void:
@@ -174,7 +174,7 @@ func plate_pos() -> Vector3:
 ## Картина упала — тайник виден: цель для E.
 func reveal() -> void:
 	visible = true
-	if ARMS_ENDING:                                   # модели финала грузятся в фоне, пока игрок идёт к замку
+	if HOUSE_ENDING:                                   # модели финала грузятся в фоне, пока игрок идёт к замку
 		for r in [REMY, HOUSE]:
 			ResourceLoader.load_threaded_request(r)
 		_warm = true
@@ -239,7 +239,7 @@ func _start() -> void:
 	_make_pick()
 	_attach_pick(_lock)
 	_new_sweet()
-	if ARMS_ENDING and not _scared:
+	if HOUSE_ENDING and not _scared:
 		await _prewarm()                              # пока экран чёрный — финал рисуется один раз заранее
 	create_tween().tween_property(black, "color:a", 0.0, 0.35)
 	L._sfx3d("lock_tick", plate_pos(), -8.0, 0.8, true)
@@ -324,7 +324,10 @@ func _nudge(amp: float) -> void:
 	if not is_instance_valid(cam) or _scared:
 		return
 	cam.global_position = _cam_base + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-0.3, 1.0)) * amp
-	create_tween().tween_property(cam, "global_position", _cam_base, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _nudge_tw and _nudge_tw.is_valid():
+		_nudge_tw.kill()
+	_nudge_tw = create_tween()
+	_nudge_tw.tween_property(cam, "global_position", _cam_base, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 ## Шпилька (невидимка из модели): корень — в скважине, «рука» крутится вокруг оси скважины.
@@ -386,7 +389,10 @@ func _moved(old: float, now: float) -> void:
 	if _tick_t > lerpf(0.11, 0.045, near):
 		_tick_t = 0.0
 		L._sfx3d("lock_tick", plate_pos(), lerpf(-26.0, -13.0, near), randf_range(0.92, 1.08) * lerpf(1.0, 1.22, near), true)
-	if not _in_win and (absf(d1) <= w or (signf(d0) != signf(d1) and absf(d0) < 0.3)):
+	var crossed := signf(d0) != signf(d1) and absf(d0) < .3
+	if _lock == 2:
+		crossed = crossed and absf(d1) <= .08
+	if not _in_win and (absf(d1) <= w or crossed):
 		_in_win = true
 		_click()
 	elif _in_win and absf(d1) > w * 2.2:
@@ -395,7 +401,7 @@ func _moved(old: float, now: float) -> void:
 
 ## Поймал: отчётливый щелчок, шпилька и личинка вздрагивают.
 func _click() -> void:
-	_grace = GRACE
+	_grace = GRACE[_lock]
 	_jolt = 0.07
 	L._sfx3d("lock_click", plate_pos(), -3.0, randf_range(0.95, 1.06), true)
 	var pl := locks[_lock]["plug"] as Node3D
@@ -414,10 +420,9 @@ func _try() -> void:
 		_jam()
 
 
-## Нажал мимо: шпилька срывается с дребезгом, нужное место чуть сдвигается — и изнутри удар в дверцу.
+## Промах выдаёт только механический дребезг.
 func _jam() -> void:
 	_lockout = 0.5
-	_fails += 1
 	_in_win = false
 	L._sfx3d("lock_jam", plate_pos(), -4.0, randf_range(0.92, 1.08), true)
 	var slip := randf_range(0.22, 0.38) * (1.0 if randf() < 0.5 else -1.0)
@@ -429,62 +434,35 @@ func _jam() -> void:
 		tw.tween_property(pl, "rotation:z", randf_range(-0.06, 0.06), 0.025)
 	tw.tween_property(pl, "rotation:z", 0.0, 0.05)
 	_nudge(0.002)
-	if ARMS_ENDING and not _scared:
-		_bang_inside()
 
 
-## Изнутри — удар в дверцу (каждый третий раз — всем телом и шёпот); дверцы вздрагивают.
-func _bang_inside() -> void:
-	await get_tree().create_timer(0.18).timeout
-	if _scared or not _on:
-		return
-	var at := global_position - normal * 0.05
-	if _fails % 3 == 0:
-		L._sfx3d("cabinet_bang", at, -2.0, randf_range(0.95, 1.1), true)
-		L._sfx3d("whisper_harsh", at, -10.0, 0.9, true)
-	else:
-		L._sfx3d("thump", at, -3.0, randf_range(0.9, 1.15), true)
-	_kill_breathe()
-	for lf in leaves:
-		var sg: float = lf.get_meta("sgn", 1.0)
-		var tl := create_tween()
-		_breathe_tw.append(tl)
-		tl.tween_property(lf, "rotation:y", sg * 0.045, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tl.tween_property(lf, "rotation:y", 0.0, 0.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	_nudge(0.006)
-
-
-## Поймал и нажал: личинка проворачивается, дужка выскакивает. На последнем — финал.
+## На последнем замке нет lock_turn, lock_pop и предварительной задержки.
 func _unlock() -> void:
 	_busy = true
 	_in_win = false
 	_grace = 0.0
 	var i := _lock
+	if HOUSE_ENDING and i == locks.size() - 1:
+		_scared = true
+		opened = true
+		_lock += 1
+		_last_mistake()
+		return
 	var lk: Dictionary = locks[i]
 	var kh := plate_pos()
 	var plug := lk["plug"] as Node3D
 	var sh := lk["shackle"] as Node3D
 	L._sfx3d("lock_turn", kh, -1.0, randf_range(0.95, 1.05), true)
-	var last := ARMS_ENDING and i == locks.size() - 1
-	var turn := .085 if last else .21
+	var turn := .21
 	create_tween().tween_property(plug, "rotation:z", -PI / 2, turn).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await get_tree().create_timer(turn).timeout
 	L._sfx3d("lock_pop", kh, -3.0, randf_range(0.95, 1.05), true)
 	create_tween().tween_property(sh, "position:y", sh.position.y + 0.011, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_lock += 1
-	if last:
-		_scared = true
-		opened = true
-		_arms_ending()
-		return
 	var root := lk["root"] as Node3D
 	var tb := create_tween()                             # замок осел на пробое
 	tb.tween_property(root, "position:y", root.position.y - 0.0025, 0.05)
 	_nudge(0.0015)
-	if _lock == 1 and ARMS_ENDING:                       # тише и страшнее: сердце, дыхание чаще
-		L._sfx("heartbeat", -12.0, 1.05, true)
-		_breath_t = 0.8
-		_dread_t = randf_range(1.5, 2.5)
 	await get_tree().create_timer(0.2).timeout
 	await _take_off(i)
 	if _lock >= locks.size():
@@ -605,49 +583,23 @@ func _process(delta: float) -> void:
 	if _busy:
 		return
 	if _in_win and off <= WIN[mini(_lock, 2)]:
-		_grace = GRACE
+		_grace = GRACE[_lock]
 	else:
 		_grace = maxf(_grace - delta, 0.0)
 	_lockout = maxf(_lockout - delta, 0.0)
-	if ARMS_ENDING and not _scared:
-		_dread(delta)
 
 
-# ---------------------------------------------------------------- финал: руки из тайника
 ## Модели и звуки готовятся, пока игрок идёт к тайнику.
-## Перед мини-игрой обе модели один раз выводятся под чёрной шторкой.
+## Перед мини-игрой модели один раз выводятся под чёрной шторкой.
 const REMY := "res://models/player/remy.fbx"
 const HOUSE := "res://scenes/house_entity.tscn"
-const SOUNDS := ["scream_cabinet", "cabinet_riser", "cabinet_final", "breath_dark", "scratch", "whisper_harsh",
-	"thump", "drag", "drone", "giggle", "cabinet_strain", "cabinet_bang", "heartbeat", "whisper_old", "creak", "click",
-	"lock_tick", "lock_click", "lock_turn", "lock_pop", "lock_drop", "lock_jam"]
 var _warm := false
 var _prep_step := 0
-var mask_light: OmniLight3D
+var _tt := 0.0
 var _hole := Vector3.ZERO
 var house: Node3D
-var me_body: Node3D              ## руки Миши (Remy без головы)
-var me_sk: Skeleton3D
-var _me_head_local := Vector3.ZERO
-var _me_k := 0.46
-var _me_t: Array[Node3D] = []    ## цели кистей Миши: [левая, правая]
-var _me_p: Array[Node3D] = []
-var _me_mod: SkeletonModifier3D
-var _me_on := false
 var cold: OmniLight3D
-# борьба и затягивание (всё — плавные величины; камера и руки ставятся по ним каждый кадр)
-const GRIP_D := 0.115            ## Миша хватает руку Дома на столько выше кисти (м)
-var _pull := 0.0                 ## 0..1 — Миша отдирает руки Дома от себя
-var _strain := 0.0               ## дрожь от усилия
-var _e := 0.0                    ## путь затягивания: 0 — лежит на полу, 1 — у самых дверец
-var _me_reach := 0.0             ## 0 — его руки внизу, вне кадра; 1 — держат руки Дома
-var _me_palm := 0.09             ## от запястья до костяшек, м
-var _me_fp := [[Vector3.RIGHT, Vector3.DOWN], [Vector3.LEFT, Vector3.DOWN]]   ## [пальцы, ладонь] кистей Миши (мир)
-var _tt := 0.0
-var _dread_t := 4.0              ## тихие звуки изнутри, пока ковыряешь замок
-var _breath_t := 2.0
-var _breathe_tw: Array[Tween] = []
-
+var mask_light: OmniLight3D
 
 func _prepare_ending() -> void:
 	while _prep_step < 4:
@@ -682,326 +634,292 @@ func _prep_next() -> void:
 			mask_light.hide()
 			L.add_child(mask_light)
 		3:
-			_spawn_me()
+			_stage_cast()
 	_prep_step += 1
 
-
-## Один таймер для камеры, костей и звуков. Время в секундах от удара по дверцам.
-const SNAP := 0.105
-const GRAB := 0.49
-const RUSH := 1.64
-const IMPACT := 1.88
-const CUT := 2.04
-var _impact_from := Vector3.ZERO
-var _elbows: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-var _wrists: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-
-
-func _arms_ending() -> void:
-	_prepare_ending()
-	help.hide()
-	for item in [L.obj_label, L.hint_label, L.aim_dot, L.msg_label]:
-		item.hide()
-	_kill_breathe()
-	pick.hide()
-	lamp.shadow_enabled = false
-	lamp.light_color = Color(.69,.78,.94)
-	lamp.position = Vector3(-.105, .03, .155)
-	lamp.omni_range = 1.35
-	lamp.light_energy = .17
-	lamp.light_specular = .08
-	glint.hide()
-	for lf in leaves:
-		var sg: float = lf.get_meta("sgn")
-		create_tween().tween_property(lf, "rotation:y", sg * 2.05, .067).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_burst_locks()
-	_impact_from = cam.global_position
-	_pose_ending(0.0)
-	cold.show()
-	mask_light.show()
-	L._sfx3d("cabinet_bang", _hole, 2.0, .84, true)
-	L._sfx("scream_cabinet", 3.0, .93, true)
-	L._sfx("cabinet_riser", -3.0, 1.12, true)
-	var t := 0.0
-	while t < CUT:
-		await get_tree().process_frame
-		var prev := t
-		# Даже при просадке FPS не перескакиваем через весь крупный план.
-		t += minf(get_process_delta_time(), .05)
-		if prev < .33 and t >= .33:
-			L._sfx3d("scratch", _hole, 1.0, .69, true)
-		if prev < GRAB and t >= GRAB:
-			L._sfx("thump", 2.0, .74, true)
-			L._sfx3d("giggle", _hole, -3.0, .52, true)
-			L._sfx("breath_dark", -3.0, 1.32, true)
-			_me_on = true
-			me_body.show()
-		for beat in [.81, 1.23]:
-			if prev < beat and t >= beat:
-				L._sfx("cabinet_strain", .0, .98 if beat < 1.0 else 1.12, true)
-			if prev < beat + .255 and t >= beat + .255:
-				L._sfx("thump", 1.0, .7, true)
-		if prev < RUSH and t >= RUSH:
-			L._sfx("drag", 2.0, .77, true)
-		if prev < IMPACT - .055 and t >= IMPACT - .055:
-			L._sfx("cabinet_final", 4.0, 1.0, true)
-		_pose_ending(t)
-	black.color.a = 1.0
-	house.hide()
-	cold.hide()
-	mask_light.hide()
-	me_body.hide()
-	_me_on = false
-	L._say("", .1)
-	var shriek: AudioStream = L._stream("cabinet_final")
-	for a2 in L.find_children("*", "AudioStreamPlayer", true, false) + L.find_children("*", "AudioStreamPlayer3D", true, false):
-		if a2.get("stream") != shriek:
-			a2.stop()
-	await get_tree().create_timer(2.2).timeout         # визг обрывается — и долгая тишина
-	L._sfx("whisper_old", 4.0, 0.85, true)
-	_end_line("VERA_END", 2.4)
-	await get_tree().create_timer(3.2).timeout
-	await _title_card()
-	get_tree().change_scene_to_file(MENU)
+const SOUNDS := ["scream_cabinet", "cabinet_bang", "thump", "breath_dark", "scratch",
+	"drag", "drone", "creak", "lock_tick", "lock_click", "lock_turn", "lock_pop", "lock_drop", "lock_jam"]
+const BOLT := preload("res://audio/lock_click.wav")
+const FALL := preload("res://audio/foyer/fall.wav")
+const FLOOR_Y := -3.4
+const ANKLES := 1.52
+const YANK := 1.79
+const TURN := 2.18
+const CANDLE := 2.22
+const CUT := 3.18
+var _hips_rest: Vector3
+var _legs: Node3D
+var _sk: Skeleton3D
+var _joints: Array[PackedInt32Array] = []
+var _ankles: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _vera: Node3D
+var _wax: Node3D
+var _glow: OmniLight3D
+var _room_light: OmniLight3D
+var _basis: Basis
+var _origin: Vector3
 
 
-## Дом рвётся из проёма, Миша отшатывается, хватается за запястья и дважды пытается вырваться.
-func _pose_ending(t: float) -> void:
-	var hit := smoothstep(.012, SNAP, t)
-	house.visible = t >= .047
-	var recoil := smoothstep(SNAP, .375, t)
-	var reach := smoothstep(.305, GRAB, t)
-	var grip := smoothstep(GRAB - .03, GRAB + .09, t)
-	var rush := smoothstep(RUSH, IMPACT, t)
-	_e = .075 * grip + .13 * smoothstep(1.064, 1.154, t) + .145 * smoothstep(1.484, 1.574, t)
-	_e = lerpf(_e, 1.0, rush)
-	_pull = smoothstep(.81, 1.04, t) - smoothstep(1.06, 1.14, t)
-	_pull += smoothstep(1.23, 1.46, t) - smoothstep(1.48, 1.56, t)
-	_strain = _pull * _pull
-	var jolt := sin(46.0 * t) * exp(-8.0 * t) + sin(57.0 * t) * .17 * (_strain + rush)
-	var jerk := sin(29.0 * t) * _strain
-	var back := _hole + normal * .81 + Vector3.DOWN * .29
-	var end := _hole + normal * .36 + Vector3.DOWN * .039
-	var shot := _impact_from.lerp(_hole + normal * .355 + Vector3.DOWN * .082, hit)
-	cam.global_position = shot.lerp(back, recoil).lerp(end, _e) + Vector3.UP * (.009 * jolt + .004 * jerk)
-	cam.fov = 47.0 + hit * 27.0 - recoil * 10.0 + rush * 4.0
-	var target := _cam_look.lerp(_hole + Vector3.DOWN * (.026 + .018 * rush), hit)
-	_look(cam, target, -.105 * jolt + .127 * recoil * (1.0 - _e) - .061 * _pull)
-	cam.rotate_object_local(Vector3.RIGHT, .04 * _pull + jerk * .009)
-	var axis := Basis(Vector3.UP.cross(normal), Vector3.UP, normal)
-	var extension := lerpf(-.16, .143, hit) + .023 * recoil - .085 * reach + .071 * rush
-	var center := _hole + normal * extension + Vector3.UP * (-.023 - .066 * (1.0 - hit) + .012 * recoil - .014 * rush)
-	var tilt := -.15 + .39 * smoothstep(.42, .495, t) - .49 * smoothstep(1.084, 1.154, t) + .32 * rush
-	var turn := Basis.looking_at(center - cam.global_position, Vector3.UP)
-	var face := turn * Basis(Vector3.BACK, tilt + .038 * jolt + .035 * jerk)
-	var k := .68
-	var g := _grab_points()
-	var release := smoothstep(1.66, 1.85, t)
+## Локальные метры от пола под дверцами, +Z в комнату.
+func _at(x: float, y: float, z: float) -> Vector3:
+	return _origin + _basis * Vector3(x, y, z)
+
+
+func _stage_cast() -> void:
+	_origin = Vector3(_hole.x, FLOOR_Y, _hole.z)
+	_basis = global_basis.orthonormalized()
+	var resource: Resource = ResourceLoader.load_threaded_get(REMY) if _warm else load(REMY)
+	_legs = (resource as PackedScene).instantiate()
+	_legs.hide()
+	L.add_child(_legs)
+	for m: MeshInstance3D in _legs.find_children("*", "MeshInstance3D", true, false):
+		m.visible = m.name in ["Bottoms", "Shoes", "Body", "Tops"]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.extra_cull_margin = 1.0
+		if m.name in ["Shoes", "Bottoms"]:
+			var source := m.get_active_material(0) as BaseMaterial3D
+			if source:
+				var cloth := source.duplicate() as BaseMaterial3D
+				cloth.albedo_color *= Color(.52, .5, .47) if m.name == "Shoes" else Color(.8, .77, .76)
+				m.material_override = cloth
+	_sk = _legs.get_node("Skeleton3D")
+	_sk.reset_bone_poses()
+	_hips_rest = _legs.to_local(_sk.to_global(_sk.get_bone_global_rest(_sk.find_bone("mixamorig_Hips")).origin))
+	_sk.set_bone_pose_scale(_sk.find_bone("mixamorig_Neck"), Vector3.ONE * .001)
+	for side in ["Left", "Right"]:
+		var chain := PackedInt32Array()
+		for part in ["UpLeg", "Leg", "Foot"]:
+			chain.append(_sk.find_bone("mixamorig_" + side + part))
+		_joints.append(chain)
+	_vera = preload("res://scripts/vera.gd").new()
+	_vera.hide()
+	L.add_child(_vera)
+	_vera.global_position = _at(1.56, .008, 2.39)
+	_vera.freeze("idle", .48)
+	_vera.set_dread(.54)
+	_wax = (load("res://models/bedroom/vera_candle.glb") as PackedScene).instantiate()
+	_wax.hide()
+	L.add_child(_wax)
+	var flame := R.floor_flame.duplicate() as MeshInstance3D
+	_wax.add_child(flame)
+	flame.layers = 1
+	flame.show()
+	_glow = OmniLight3D.new()
+	_glow.light_color = Color(1.0, .59, .26)
+	_glow.omni_range = 3.35
+	_glow.omni_attenuation = 1.25
+	_wax.add_child(_glow)
+	_glow.position = Vector3(.0, .215, .0)
+	_room_light = OmniLight3D.new()
+	_room_light.hide()
+	L.add_child(_room_light)
+	_room_light.omni_range = 4.6
+	_room_light.light_color = Color(.55, .7, 1.)
+	_room_light.light_specular = .0
+
+
+## Камера движется независимо от бёдер. Ступни и пальцы Дома используют одни и те же цели.
+func _pose_legs(t: float, pull: float, lift: float) -> void:
+	var crawl := smoothstep(.77, 1.05, t) + smoothstep(1.12, 1.4, t)
+	var reach := smoothstep(ANKLES - .03, 1.76, t)
+	var hip := _at(.015 * sin(t * 11.), .151 + .84 * lift, 1.91 + crawl * .172 - pull * 1.76)
+	var base := _basis * Basis(Vector3.RIGHT, PI / 2.) * Basis(Vector3.UP, PI)
+	var b := base.scaled(Vector3.ONE * .46)
+	_legs.global_transform = Transform3D(b, hip - b * _hips_rest)
 	for i in 2:
-		var side := -1.0 if i == 0 else 1.0
-		var tucked := _hole + axis * Vector3(side * .116, -.062, -.316)
-		_wrists[i] = tucked.lerp(g[i], reach) + axis * Vector3(side * .145, -.16, .16) * release
-		_elbows[i] = _hole + axis * Vector3(side * (.126 + .015 * _pull), -.017, -.50 + .254 * reach - .14 * _e)
-	house.pose_grab(Transform3D(face.scaled(Vector3.ONE * k), center), axis.scaled(Vector3.ONE * k), _elbows, _wrists, grip, smoothstep(.75, 1.62, t))
-	cold.global_position = center + axis * Vector3(.156, .174, .246)
-	cold.light_energy = .17 + .044 * absf(jolt) + .023 * rush
-	mask_light.global_position = center + axis * Vector3(-.19, -.115, .166)
-	if _me_on:
-		_me_reach = smoothstep(GRAB, .695, t) * (1.0 - release)
-		_me_mod.set("orient", _me_reach)
-		_me_mod.set("grip", smoothstep(.607, .77, t) * (1.0 - release))
-		_update_me()
+		var sx := -1.0 if i == 0 else 1.0
+		var chain := _joints[i]
+		var kick := sin(t * 12.0 + i * PI) * (1.0 - reach)
+		var knee := .48 + .24 * kick - .28 * reach
+		var lateral := sx * (.198 + .082 * (1.0 - reach))
+		var ankle := _at(lateral, .16 + .16 * maxf(kick, .0) + .31 * reach + 1.22 * lift,
+			1.241 + crawl * .15 + .055 * kick - pull * 1.50 - .051 * reach)
+		_ankles[i] = ankle
+		var a := _sk.get_bone_global_rest(chain[0]).origin
+		var target := _sk.to_local(ankle)
+		var axis := (target - a).normalized()
+		var pole := _sk.global_basis.orthonormalized().inverse() * (_basis * Vector3(-sx * .2, 1., 0.))
+		var length := _sk.get_bone_global_rest(chain[1]).origin.distance_to(a)
+		var mid := (a + target) * .5 + pole.slide(axis).normalized() * maxf(knee * .54, sqrt(maxf(.0, length * length - a.distance_squared_to(target) * .25)))
+		for j in 2:
+			var bone := _sk.get_bone_global_rest(chain[j])
+			var dir := _sk.get_bone_global_rest(chain[j + 1]).origin - bone.origin
+			var delta := mid - a if j == 0 else target - mid
+			var rot := Basis(Quaternion(dir.normalized(), delta.normalized()))
+			_sk.set_bone_global_pose(chain[j], Transform3D(rot * bone.basis, a if j == 0 else mid))
+		var foot := _sk.get_bone_global_rest(chain[2])
+		foot.origin = target
+		foot.basis = Basis(Vector3.UP, -sx * .19) * Basis(Vector3.RIGHT, -.17 + kick * .24) * foot.basis
+		_sk.set_bone_global_pose(chain[2], foot)
 
 
-## Пока ковыряешь замки — изнутри тихие звуки; после первого замка Миша дышит всё чаще.
-func _dread(delta: float) -> void:
-	_dread_t -= delta
-	_breath_t -= delta
-	if _lock >= 1 and _breath_t <= 0.0:
-		_breath_t = randf_range(1.6, 2.4)
-		L._sfx("breath_dark", -17.0, 1.3, true)
-	if _dread_t > 0.0:
-		return
-	_dread_t = randf_range(2.5, 4.5) if _lock >= 1 else randf_range(3.5, 6.0)
-	var sv := normal.cross(Vector3.UP).normalized()
-	var inside: Vector3 = global_position - normal * 0.2 + sv * randf_range(-0.12, 0.12)
-	match randi() % 3:
-		0:
-			L._sfx3d("scratch", inside, -20.0, randf_range(0.5, 0.65), true)
-		1:
-			L._sfx3d("breath_dark", inside, -22.0, 0.75, true)
-		_:
-			_doors_breathe()
+func _pose_candle(t: float) -> void:
+	var f := clampf(t - CANDLE, .0, .54)
+	var land := smoothstep(.39, .52, f)
+	var y := maxf(.056, .865 + f * .23 - 4.905 * f * f)
+	y += .032 * sin(land * PI)
+	_wax.global_position = _at(.76 + f * .91, y, 1.27 + .65 * f)
+	_wax.global_basis = _basis * Basis(Vector3.UP, .23) * Basis(Vector3.BACK, -.21 - 2.92 * f + .29 * land)
+	_glow.light_energy = (1.22 + .16 * sin(47.0 * t)) * (1. - .7 * smoothstep(.43, .54, f))
+
+func _pose_ending(t: float) -> void:
+	var impact := smoothstep(0., .087, t)
+	var fall := smoothstep(.155, .67, t)
+	var knock := sin(fall * PI)
+	var floor_hit := maxf(.0, t - .67)
+	var bounce := sin(floor_hit * 33.) * exp(-floor_hit * 11.)
+	var crawl := smoothstep(.77, 1.05, t) + smoothstep(1.12, 1.4, t)
+	var grab := smoothstep(1.32, ANKLES, t)
+	var hold := smoothstep(ANKLES, ANKLES + .1, t)
+	var pull := smoothstep(YANK + .072, 2.27, t)
+	var lift := smoothstep(YANK, 2.20, t)
+	var turn := smoothstep(TURN - .23, TURN + .19, t)
+	var swallow := smoothstep(2.36, CUT, t)
+	var glare := smoothstep(.13, .39, t)
+	var start := _hole.y - FLOOR_Y
+	# Удар в объектив, затылок ударяется о пол. Две короткие попытки отползти.
+	var strain := sin((t - .77) * 17.) * (smoothstep(.7, .86, t) - hold)
+	var eye_z := lerpf(.37, 2.50, fall) + .168 * crawl - 2.13 * pull - .625 * swallow
+	var eye_y := lerpf(start - .065, .432, fall * fall) + .079 * bounce + .047 * strain + .094 * crawl
+	eye_y += .84 * smoothstep(YANK, 2.2, t) + .28 * swallow
+	var eye := _at(.064 * strain + .047 * pull, eye_y, eye_z)
+	var pitch := .096 - .113 * fall + .98 * knock + .21 * bounce + .079 * strain - .056 * crawl + .049 * lift
+	var roll := -.13 * sin(impact * PI) + .28 * knock + .078 * strain - .17 * pull + .14 * sin(turn * PI) + .055 * swallow
+	var yaw := lerpf(.04 * strain, -2.37 + .1 * swallow, turn)
+	pitch = lerpf(pitch, -.285 - .046 * swallow, turn)
+	cam.global_position = eye
+	cam.global_basis = _basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)
+	cam.fov = 78. - 10. * impact + 11. * fall - 14. * turn
+	_legs.visible = t >= .43 and t < TURN - .025
+	if _legs.visible:
+		_pose_legs(t, pull, lift)
+	# До рывка в стену ладони остаются на лодыжках, даже если Миша дёргает ногами.
+	house.visible = t < TURN - .025
+	var face_z := .045 + .128 * impact - .088 * glare + .065 * grab - .25 * pull
+	var center := _at(.01 * sin(8. * t), start - .035 - .028 * grab, face_z)
+	var look := Basis.looking_at(center - eye, Vector3.UP)
+	var tilt := -.14 + .37 * smoothstep(.92, 1.005, t) - .23 * grab
+	var face := look * Basis(Vector3.BACK, tilt)
+	var elbows := []
+	var wrists := []
+	for i in 2:
+		var side := -1. if i == 0 else 1.
+		var folded := _at(side * .13, start - .08, -.37)
+		var caught := _ankles[i] + _basis * Vector3(side * .043, .121, -.081)
+		var sweep := Vector3(side * .18, .11, .31) * sin(grab * PI)
+		wrists.append(folded.lerp(caught, grab) + _basis * sweep)
+		elbows.append(_at(side * (.115 + (.35 + side * .04) * grab - .15 * lift), start - .08 - .565 * grab + .61 * lift, -.29 + 1.215 * grab - 1.14 * pull))
+	if house.visible:
+		house.pose_grab(Transform3D(face.scaled(Vector3.ONE * .68), center), _basis.scaled(Vector3.ONE * .68), elbows, wrists, hold, grab)
+	cold.global_position = center + _basis * Vector3(.156, .174, .246)
+	mask_light.global_position = center + _basis * Vector3(-.19, -.115, .166)
+	cold.light_energy = (.19 - .051 * glare) * (1. - turn)
+	mask_light.light_energy = (.12 - .035 * glare) * (1. - turn)
+	_room_light.global_position = _at(-.61 + turn * 1.05, .94 + .65 * turn, 1.83 - .98 * turn)
+	_room_light.light_energy = (.66 * glare + .28 * turn) * (1. - .45 * swallow)
+	lamp.light_energy = (.16 + .055 * fall) * (1. - turn)
+	_vera.visible = t >= TURN - .10
+	if _vera.visible:
+		var toward := eye - _vera.global_position
+		_vera.rotation.y = atan2(toward.x, toward.z)
+	_wax.visible = t >= CANDLE
+	if _wax.visible:
+		_pose_candle(t)
 
 
-## Дверцы чуть выгибаются наружу — будто изнутри на них навалились — и обратно.
-func _doors_breathe() -> void:
-	_kill_breathe()
-	L._sfx3d("creak", plate_pos(), -18.0, 1.5, true)
-	for lf in leaves:
-		var sg: float = lf.get_meta("sgn", 1.0)
-		var tl := create_tween()
-		_breathe_tw.append(tl)
-		tl.tween_property(lf, "rotation:y", sg * 0.035, 0.3).set_trans(Tween.TRANS_SINE)
-		tl.tween_property(lf, "rotation:y", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
-
-
-func _kill_breathe() -> void:
-	for tw in _breathe_tw:
-		if tw and tw.is_valid():
-			tw.kill()
-	_breathe_tw.clear()
-	for lf in leaves:
-		lf.rotation.y = 0.0
-
-
-## Строчка в темноте (поверх чёрного экрана).
-func _end_line(key: String, sec: float) -> void:
-	var l := Label.new()
-	l.text = tr(key)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	l.offset_left = -520
-	l.offset_right = 520
-	l.offset_top = -150
-	l.offset_bottom = -100
-	l.add_theme_font_size_override("font_size", 26)
-	l.add_theme_color_override("font_color", Color(0.8, 0.76, 0.7))
-	preload("res://scripts/fonts.gd").subtitle(l)
-	l.modulate.a = 0.0
-	ui.add_child(l)
-	var tw := create_tween()
-	tw.tween_property(l, "modulate:a", 1.0, 0.4)
-	tw.tween_interval(sec)
-	tw.tween_property(l, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(l.queue_free)
-
-
-## Под чёрной шторкой (начало мини-игры): всё, что появится в финале, один раз рисуется перед камерой —
-## шейдеры и текстуры собираются заранее, в скримере ничего не подгружается и не подтормаживает.
+## Рисуем оба ракурса под чёрной шторкой, пока игрок входит в мини-игру.
 func _prewarm() -> void:
 	_prepare_ending()
 	var saved := cam.global_transform
 	var fov := cam.fov
-	_impact_from = cam.global_position
-	_me_on = true
-	_pose_ending(.8)
-	house.show()
-	cold.show()
-	mask_light.show()
-	me_body.show()
-	for i in 3:
-		await RenderingServer.frame_post_draw
-	house.hide()
-	cold.hide()
-	mask_light.hide()
-	me_body.hide()
-	_me_on = false
-	_me_reach = 0.0
-	_me_mod.set("grip", 0.0)
-	_me_mod.set("orient", 0.0)
-	_e = 0.0
+	for t in [1.64, 2.55]:
+		_pose_ending(t)
+		for i in 2:
+			await RenderingServer.frame_post_draw
+	_hide_ending()
 	cam.global_transform = saved
 	cam.fov = fov
+	lamp.light_energy = LAMP_E
+
+
+func _hide_ending() -> void:
+	for n in [house, cold, mask_light, _legs, _vera, _wax, _room_light]:
+		n.hide()
+
+
+func _play_clip(clip: AudioStream, pitch: float, db: float) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = clip
+	p.volume_db = db
+	p.pitch_scale = pitch
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+func _last_mistake() -> void:
+	# Всё было подготовлено до первого движения шпильки.
+	if _nudge_tw and _nudge_tw.is_valid():
+		_nudge_tw.kill()
+	help.hide()
+	if R.candle:
+		R.candle.hide()
+	for item in [L.obj_label, L.hint_label, L.aim_dot, L.msg_label]:
+		item.hide()
+	pick.hide()
+	glint.hide()
+	lamp.shadow_enabled = false
+	lamp.light_color = Color(.69,.78,.94)
+	lamp.position = Vector3(-.105, .03, .155)
+	lamp.omni_range = 1.35
+	lamp.light_specular = .08
+	for lf in leaves:
+		var sg: float = lf.get_meta("sgn")
+		lf.rotation.y = sg * .84
+		create_tween().tween_property(lf, "rotation:y", sg * 2.13, .066).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_burst_locks()
+	cold.show()
+	mask_light.show()
+	_room_light.show()
+	_pose_ending(0.0)
+	L._sfx("cabinet_bang", -2., .91, true)
+	L._sfx("scream_cabinet", 1., .96, true)
+	var t := 0.0
+	while t < CUT:
+		await get_tree().process_frame
+		var prev := t
+		t += minf(get_process_delta_time(), .05)
+		if prev < .655 and t >= .655:
+			_play_clip(FALL, .87, -3.)
+		if prev < .8 and t >= .8:
+			L._sfx("breath_dark", -6., 1.27, true)
+		if prev < 1.29 and t >= 1.29:
+			L._sfx("scratch", -7., 1.12, true)
+		if prev < ANKLES and t >= ANKLES:
+			L._sfx("thump", -3., .89, true)
+		if prev < YANK and t >= YANK:
+			L._sfx("drag", 0., 1.07, true)
+		if prev < CANDLE + .44 and t >= CANDLE + .44:
+			L._sfx("lock_drop", -9., .74, true)
+		_pose_ending(t)
+	black.color.a = 1.
+	_hide_ending()
+	L._say("", .1)
+	for sound in L.find_children("*", "AudioStreamPlayer", true, false) + L.find_children("*", "AudioStreamPlayer3D", true, false):
+		sound.stop()
+	# Теперь Миша слышит, как снаружи запирают все три замка.
+	for i in 3:
+		await get_tree().create_timer([.68, .74, 1.06][i]).timeout
+		_play_clip(BOLT, [.9, .77, .61][i], [-5., -4., -3.][i])
+	await get_tree().create_timer(1.48).timeout
+	await _title_card()
+	get_tree().change_scene_to_file(MENU)
 
 
 static func _smooth(k: float) -> float:
 	return k * k * (3.0 - 2.0 * k)
 
 
-## Куда вцепились руки Дома: Мише в плечи и грудь — когти видны внизу, по краям кадра.
-## Когда он их отдирает (_pull) — кисти отходят наружу и от него; от усилия всё дрожит.
-func _grab_points() -> Array:
-	var b := cam.global_basis
-	var o := cam.global_position
-	var pl := _pull
-	var tr := Vector3(sin(_tt * 41.0), sin(_tt * 37.0 + 1.0), 0.0) * 0.005 * _strain
-	var zf := .251 + .023 * _strain
-	return [o + b * (Vector3(-0.221 - 0.046 * pl, -0.161 + 0.022 * pl, -zf - 0.05 * pl) + tr),
-		o + b * (Vector3(0.221 + 0.046 * pl, -0.161 + 0.022 * pl, -zf - 0.05 * pl) - tr)]
-
-
-static func _look(c: Camera3D, at: Vector3, roll: float) -> void:
-	c.look_at(at, Vector3.UP)
-	c.rotate_object_local(Vector3.BACK, roll)
-
-
-## Свои руки Миши: Remy без головы, тело — за камерой; кисти вцепляются в руки Дома чуть выше запястий.
-func _spawn_me() -> void:
-	var resource: Resource = ResourceLoader.load_threaded_get(REMY) if _warm else load(REMY)
-	me_body = (resource as PackedScene).instantiate()
-	me_body.visible = false
-	L.add_child(me_body)
-	me_body.scale = Vector3.ONE * _me_k
-	for mi in me_body.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if m.name in ["Hair", "Eyes", "Eyelashes", "Bottoms", "Shoes"]:
-			m.visible = false
-	var ap: AnimationPlayer = me_body.get_node("AnimationPlayer")
-	ap.play("mixamo_com")
-	ap.seek(0.3, true)
-	ap.pause()
-	me_sk = me_body.get_node("Skeleton3D")
-	# где голова — в осях тела (тело переставляется за камерой каждый кадр)
-	var MS := me_sk.global_transform
-	var hw: Vector3 = MS * me_sk.get_bone_global_rest(me_sk.find_bone("mixamorig_Head")).origin
-	_me_head_local = me_body.global_transform.affine_inverse() * hw
-	_me_palm = (MS * me_sk.get_bone_global_rest(me_sk.find_bone("mixamorig_LeftHandMiddle1")).origin
-		- MS * me_sk.get_bone_global_rest(me_sk.find_bone("mixamorig_LeftHand")).origin).length()
-	me_body.global_position = _hole - normal * 1.5             # пока — за стеной (рисуется, но не видно)
-	for side in ["Left", "Right"]:
-		var t := Node3D.new()
-		t.top_level = true
-		L.add_child(t)
-		t.global_position = _hole - normal * 1.0
-		var po := Node3D.new()
-		po.top_level = true
-		L.add_child(po)
-		var ik := TwoBoneIK3D.new()
-		ik.setting_count = 1
-		ik.set_root_bone_name(0, "mixamorig_%sArm" % side)
-		ik.set_middle_bone_name(0, "mixamorig_%sForeArm" % side)
-		ik.set_end_bone_name(0, "mixamorig_%sHand" % side)
-		me_sk.add_child(ik)
-		ik.set_target_node(0, ik.get_path_to(t))
-		ik.set_pole_node(0, ik.get_path_to(po))
-		_me_t.append(t)
-		_me_p.append(po)
-	_me_mod = _MeGrip.new()
-	_me_mod.set("owner_safe", self)
-	me_sk.add_child(_me_mod)
-
-
-## Каждый кадр: тело Миши — под камерой; его кисти обхватывают руки Дома сверху, чуть выше кистей,
-## пальцы — поперёк руки Дома, внутрь кадра. Пока руки поднимаются (_me_reach) — идут снизу, из-за кадра.
-func _update_me() -> void:
-	if not _me_on or not is_instance_valid(me_body) or not is_instance_valid(cam):
-		return
-	var b := cam.global_basis.orthonormalized()
-	var bb := Basis(-b.x, b.y, -b.z) * Basis.from_scale(Vector3.ONE * _me_k)
-	var want_head := cam.global_position + b * Vector3(0, -0.05, 0.02)
-	me_body.global_transform = Transform3D(bb, want_head - bb * _me_head_local)
-	var fp := []
-	for i in 2:
-		var gp := _wrists[i]
-		var root := _elbows[i]
-		var sx := 1.0 if i == 0 else -1.0
-		var A := (root - gp).normalized()
-		var G := gp + A * GRIP_D
-		var P := -b.y
-		P = (P - A * A.dot(P)).normalized()                 # ладонь — на руку Дома сверху
-		var F0: Vector3 = b.x * sx                          # пальцы — поперёк руки Дома, внутрь кадра
-		var F := (F0 - A * A.dot(F0) - P * P.dot(F0)).normalized()
-		var wrist := G - P * 0.042 - F * _me_palm * 0.45
-		var low := cam.global_position + b * Vector3(-0.22 * sx, -0.6, -0.1)
-		_me_t[i].global_position = low.lerp(wrist, _me_reach)
-		_me_p[i].global_position = cam.global_position + b * Vector3(-0.5 * sx, -0.45, 0.0)
-		fp.append([F, P])
-	_me_fp = fp
-
-
-## Чёрный экран — название игры, мерцает, гаснет.
 func _title_card() -> void:
 	var t := Label.new()
 	t.text = tr("MENU_05")
@@ -1021,79 +939,8 @@ func _title_card() -> void:
 	await get_tree().create_timer(0.5).timeout
 
 
-## Руки Миши: голова скрыта; кисти повёрнуты так, как задал хозяин (_me_fp: пальцы и ладонь в мире),
-## пальцы сжаты на руках Дома (grip), от усилия дрожат (_strain).
-class _MeGrip extends SkeletonModifier3D:
-	var owner_safe: Node
-	var orient := 0.0
-	var grip := 0.0
-	var _hands := []             ## [кисть, предплечье, пальцы в осях кисти, ладонь в осях кисти]
-	var _f := []                 ## [кость, фаланга (−1 — большой), знак сгиба]
-	var _head := -1
-	var _t := 0.0
-
-	static func _frame(a: Vector3, b: Vector3) -> Basis:
-		var x := a.normalized()
-		var y := (b - x * x.dot(b)).normalized()
-		return Basis(x, y, x.cross(y))
-
-	func _setup(sk: Skeleton3D) -> void:
-		_head = sk.find_bone("mixamorig_Head")
-		for side in ["Left", "Right"]:
-			var h := sk.find_bone("mixamorig_%sHand" % side)
-			var hr := sk.get_bone_global_rest(h)
-			var mr := sk.get_bone_global_rest(sk.find_bone("mixamorig_%sHandMiddle1" % side))
-			var ir := sk.get_bone_global_rest(sk.find_bone("mixamorig_%sHandIndex1" % side))
-			var pr := sk.get_bone_global_rest(sk.find_bone("mixamorig_%sHandPinky1" % side))
-			var f_sk := (mr.origin - hr.origin).normalized()
-			var l_sk := ir.origin - pr.origin
-			l_sk = (l_sk - f_sk * f_sk.dot(l_sk)).normalized()
-			var p_sk := f_sk.cross(l_sk).normalized()       # левая — из ладони; правая — из тыльной стороны
-			if side == "Right":
-				p_sk = -p_sk
-			var hb := hr.basis.orthonormalized().inverse()
-			_hands.append([h, sk.get_bone_parent(h), (hb * f_sk).normalized(), (hb * p_sk).normalized()])
-			# в какую сторону крутить фаланги, чтобы пальцы сгибались к ладони
-			for g in ["Index", "Middle", "Ring", "Pinky", "Thumb"]:
-				for k in [1, 2, 3]:
-					var fb := sk.find_bone("mixamorig_%sHand%s%d" % [side, g, k])
-					var cb := sk.find_bone("mixamorig_%sHand%s%d" % [side, g, k + 1])
-					if fb < 0 or cb < 0:
-						continue
-					var fg := sk.get_bone_global_rest(fb)
-					var d := (sk.get_bone_global_rest(cb).origin - fg.origin).normalized()
-					var xg := fg.basis.orthonormalized() * Vector3.RIGHT
-					var sgn := 1.0 if xg.cross(d).dot(p_sk) >= 0.0 else -1.0
-					_f.append([fb, -1 if g == "Thumb" else k - 1, sgn])
-
-	func _process_modification() -> void:
-		var sk := get_skeleton()
-		if sk == null:
-			return
-		if _hands.is_empty():
-			_setup(sk)
-		_t += 1.0 / 60.0
-		sk.set_bone_pose_scale(_head, Vector3.ONE * 0.001)
-		if orient > 0.001 and owner_safe:
-			var fp: Array = owner_safe.get("_me_fp")
-			var Si := sk.global_transform.basis.orthonormalized().inverse()
-			for i in 2:
-				var h: Array = _hands[i]
-				var want := _frame(Si * (fp[i][0] as Vector3), Si * (fp[i][1] as Vector3)) * _frame(h[2], h[3]).inverse()
-				var cur := sk.get_bone_global_pose(h[0]).basis.orthonormalized()
-				var tgt := Basis(Quaternion(cur).slerp(Quaternion(want.orthonormalized()), clampf(orient, 0.0, 1.0)))
-				var fg := sk.get_bone_global_pose(h[1]).basis.orthonormalized()
-				sk.set_bone_pose_rotation(h[0], Quaternion((fg.inverse() * tgt).orthonormalized()))
-		var st: float = owner_safe.get("_strain") if owner_safe else 0.0
-		for e in _f:
-			var a: float = 0.55 if e[1] < 0 else [0.9, 1.03, 0.86][e[1]]
-			a = a * lerpf(0.12, 1.0, grip) + sin(_t * 47.0 + e[0]) * 0.035 * st
-			var r := sk.get_bone_pose_rotation(e[0])
-			sk.set_bone_pose_rotation(e[0], r * Quaternion(Vector3.RIGHT, a * e[2]))
-
-
 # ---------------------------------------------------------------- открыто
-## Все три замка открыты (без скримера, ARMS_ENDING = false): дверцы медленно открываются.
+## Все три замка открыты (без скримера, HOUSE_ENDING = false): дверцы медленно открываются.
 func _open() -> void:
 	opened = true
 	await get_tree().create_timer(0.4).timeout

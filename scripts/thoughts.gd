@@ -15,7 +15,7 @@ extends Node
 ##   чердак     MT_ATTIC (очнулся там), MT_TURN (манекены повернулись)
 ##   2 этаж     MT_ANYA_DOOR (дверь Ани заперта)
 ##   ванная     MT_MIRROR (цифры задом наперёд), MT_HAIR (волосы в ванне)
-##   спальня    MT_LETTER (письмо бабушки), MT_SAFE (увидел тайник, шпилька уже в кармане)
+##   спальня    MT_LETTER (письмо бабушки)
 const ENABLED := true               ## false — мыслей нет совсем
 const MAX_WAIT := 20.0
 const QUIET := 2.5                  ## столько секунд до мысли — без крика, скримера, призрака
@@ -183,11 +183,3 @@ func _poll() -> void:
 	var at = L.get("attic")
 	if at and at.get("solved") and _once("asolved"):
 		think("MT_TURN", 4.0)
-	# спальня: тайник за картиной — когда шпилька уже у тебя (зов Веры позади, в доме тихо)
-	var bd = L.get("bedroom")
-	var vr = bd.get("vroom") if bd else null
-	if vr and L.inv and L.inv.has("v_hairpin"):
-		var sf = vr.get("safe")
-		if sf and is_instance_valid(sf) and sf.visible and not done.has("MT_SAFE") and not sf.get("_on") \
-				and _sees(sf.global_position, 3.5, 0.4):
-			think("MT_SAFE")
