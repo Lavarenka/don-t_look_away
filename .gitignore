@@ -2497,3 +2497,10 @@
 !/shaders/house_entity.gdshader.uid
 !/scripts/house_sightings.gd
 !/scripts/house_sightings.gd.uid
+
+# Opening drive
+!/models/forest/approach/*
+!/scripts/intro_landscape.gd
+!/scripts/intro_landscape.gd.uid
+!/shaders/intro_*.gdshader
+!/shaders/intro_*.gdshader.uid

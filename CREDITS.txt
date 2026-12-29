@@ -152,3 +152,10 @@ https://polyhaven.com/a/old_wooden_floor_01
 - wall, shaft — Grez1 и RutgerMuller (CC0, см. выше) вместе с записями InMotionAudio и SoundBits.
 - glass, draught, sob, pipe, scrape — Sonniss GDC 2026, The Noisery, SoundBits, InMotionAudio (условия выше).
   Монтаж, фильтрация, изменение высоты, уровня, отражений и переходов на петлях.
+
+Вступление · models/forest/approach — Poly Haven, CC0 1.0
+https://polyhaven.com/a/forest_ground_04 · https://polyhaven.com/a/gravelly_sand
+https://polyhaven.com/a/grass_medium_01 · https://polyhaven.com/a/fern_02
+https://polyhaven.com/a/shrub_02 · https://polyhaven.com/a/rock_moss_set_01
+https://polyhaven.com/a/weathered_peeling_timber · https://polyhaven.com/a/worn_brick_wall
+Растения и камни экспортированы в OBJ, прозрачность листьев упакована в PNG.

@@ -11,6 +11,9 @@ const GAME_MENU := "res://scenes/menu.tscn"
 const SETTINGS = preload("res://scripts/settings.gd")
 const FLICKER = preload("res://scripts/flicker.gd")
 
+const LANDSCAPE = preload("res://scripts/intro_landscape.gd")
+var land := LANDSCAPE.new()
+var panes := ShaderMaterial.new()
 var car: Node3D
 var car_model: Node3D
 var wheels: Array[Node3D] = []
@@ -76,39 +79,51 @@ func _ready() -> void:
 # ---------------- окружение ----------------
 func _environment() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.05, 0.06, 0.08)
+	env.background_mode = Environment.BG_SKY
+	var clouds := ShaderMaterial.new()
+	clouds.shader = preload("res://shaders/intro_sky.gdshader")
+	clouds.set_shader_parameter("cloud", _noise_tex(.018, 51))
+	env.sky = Sky.new()
+	env.sky.sky_material = clouds
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_64
+	env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.fog_sky_affect = .04
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.3, 0.38, 0.5)
-	env.ambient_light_energy = 0.08
+	env.ambient_light_color = Color(.43,.55,.67)
+	env.ambient_light_energy = .16
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.35
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.1
+	env.glow_intensity = .62
+	env.glow_bloom = .035
 	env.glow_hdr_threshold = 0.8
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.11, 0.125, 0.16)
-	env.fog_density = 0.032
+	env.fog_light_color = Color(.18,.255,.32)
+	env.fog_density = .022
+	env.fog_height = .64
+	env.fog_height_density = .10
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.022
+	env.volumetric_fog_density = .009
 	env.volumetric_fog_albedo = Color(0.75, 0.8, 0.85)
-	env.volumetric_fog_anisotropy = 0.7
+	env.volumetric_fog_anisotropy = .38
 	env.volumetric_fog_length = 70.0
 	env.ssao_enabled = true
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.7
-	env.adjustment_contrast = 1.1
+	env.adjustment_saturation = .77
+	env.adjustment_contrast = 1.045
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	# луна сквозь облака
 	moon = DirectionalLight3D.new()
-	moon.light_color = Color(0.55, 0.65, 0.9)
-	moon.light_energy = 0.9
+	moon.light_color = Color(.55,.71,.91)
+	moon.light_energy = 1.12
 	moon.shadow_enabled = true
-	moon.rotation_degrees = Vector3(-35, 30, 0)
-	moon.light_volumetric_fog_energy = 1.2
+	moon.rotation_degrees = Vector3(-32, 149, 0)
+	moon.directional_shadow_max_distance = 48.
+	moon.light_angular_distance = .85
+	moon.light_volumetric_fog_energy = .34
 	add_child(moon)
 
 
@@ -130,36 +145,8 @@ func _noise_tex(freq: float, seed_: int) -> NoiseTexture2D:
 
 
 func _ground() -> void:
-	var length := ROAD_START - ROAD_END + 60.0
-	var cz := (ROAD_START + ROAD_END) / 2.0
-	# лесная подстилка: тёмная хвоя и мох
-	var g := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(90, length)
-	g.mesh = pm
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.42, 0.38, 0.3)
-	gm.albedo_texture = _noise_tex(0.05, 3)
-	gm.roughness = 0.9
-	gm.uv1_scale = Vector3(18, 120, 1)
-	g.material_override = gm
-	g.position.z = cz
-	add_child(g)
-	# грунтовая дорога: мокрая грязь с лужами (низкая шероховатость — блестит в свете фар)
-	var r := MeshInstance3D.new()
-	var rm := PlaneMesh.new()
-	rm.size = Vector2(4.6, length)
-	r.mesh = rm
-	var mm := StandardMaterial3D.new()
-	mm.albedo_color = Color(0.55, 0.47, 0.38)
-	mm.albedo_texture = _noise_tex(0.09, 11)
-	mm.roughness_texture = _noise_tex(0.03, 21)
-	mm.roughness = 0.55
-	mm.metallic = 0.15
-	mm.uv1_scale = Vector3(1, 60, 1)
-	r.material_override = mm
-	r.position = Vector3(0, 0.02, cz)
-	add_child(r)
+	add_child(land)
+	land.build()
 
 
 # ---------------- лес ----------------
@@ -181,6 +168,18 @@ func _twig_mat(kind: String) -> Material:
 
 func _plant(path: String, kind: String, pos: Vector3, s: float) -> void:
 	# дерево = ствол с ветками (упрощённый) + крона из карточек-веточек
+	# Keep the camera path and the line of sight to the girl free of branches.
+	if pos.z > -247.:
+		var clearance := 5.3 if kind == "fir" else 6.25
+		if pos.x > 0. and pos.z < -182.:
+			clearance += 1.45
+		if pos.x > 0. and absf(pos.z + 174.) < 10.:
+			clearance += 4.
+		pos.x = signf(pos.x) * maxf(absf(pos.x), clearance)
+		pos.y = land.height(pos.x, pos.z) - .08
+		pos.x += LANDSCAPE.bend(pos.z)
+	if pos.x > 0. and pos.z < -249. and pos.z > -266.:
+		pos.x += 3.4
 	for p in [path, path.replace(".glb", "_crown.glb")]:
 		var tr: Node3D = (load(p) as PackedScene).instantiate()
 		tr.position = pos
@@ -190,12 +189,13 @@ func _plant(path: String, kind: String, pos: Vector3, s: float) -> void:
 		add_child(tr)
 		for mi in tr.find_children("*", "MeshInstance3D", true, false):
 			var m: MeshInstance3D = mi
-			m.visibility_range_end = 75.0           # дальше — всё равно туман
+			m.visibility_range_end = 56.0           # дальше — всё равно туман
 			m.visibility_range_end_margin = 10.0
 			m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			if p != path:
 				m.material_override = _twig_mat(kind)
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if absf(pos.x) > 10.0:
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _forest() -> void:
@@ -205,11 +205,18 @@ func _forest() -> void:
 	while z > ROAD_END:
 		for side in [-1, 1]:
 			# первый ряд — ёлки у самой обочины, дальше — высокие сосны
-			_plant(firs[rng.randi() % 3], "fir", Vector3(side * rng.randf_range(4.0, 7.0), 0, z + rng.randf_range(-2, 2)), rng.randf_range(0.6, 1.0))
-			_plant(pines[rng.randi() % 3], "pine", Vector3(side * rng.randf_range(8.0, 13.0), 0, z + rng.randf_range(-3, 3)), rng.randf_range(0.8, 1.15))
+			_plant(firs[rng.randi() % 3], "fir", Vector3(side * rng.randf_range(4.2, 7.6), 0, z + rng.randf_range(-2, 2)), rng.randf_range(.65, 1.5))
+			_plant(pines[rng.randi() % 3], "pine", Vector3(side * rng.randf_range(6., 12.), 0, z + rng.randf_range(-3, 3)), rng.randf_range(0.8, 1.15))
 			if rng.randf() < 0.6:
 				_plant(pines[rng.randi() % 3], "pine", Vector3(side * rng.randf_range(15.0, 24.0), 0, z + rng.randf_range(-4, 4)), rng.randf_range(0.8, 1.2))
-		z -= rng.randf_range(5.0, 8.0)
+		z -= rng.randf_range(4.9, 7.1)
+	# Taller trunks close to the road, with a clearing for the drive-by.
+	for i in 32:
+		var near_z := -i * 7.8 + rng.randf_range(-2.,2.)
+		if absf(near_z + 175.) < 10.:
+			continue
+		var near_x := rng.randf_range(3.5,5.4) * (1. if i % 2 else -1.)
+		_plant(pines[i % 3], "pine", Vector3(near_x,0,near_z),rng.randf_range(.72,1.2))
 
 
 # ---------------- машина ----------------
@@ -224,6 +231,12 @@ func _car() -> void:
 		var m: MeshInstance3D = mi
 		for k in m.mesh.get_surface_count():
 			var src := m.mesh.surface_get_material(k)
+			if src and src.resource_name == "tail_light":
+				var brake := _mat(Color(.46,.023,.01))
+				brake.emission_enabled = true
+				brake.emission = Color(1.,.08,.015)
+				brake.emission_energy_multiplier = 1.85
+				m.set_surface_override_material(k,brake)
 			if src and src.resource_name.findn("headlight") >= 0:
 				front_z = (m.global_transform * m.get_aabb()).get_center().z
 				var glow := StandardMaterial3D.new()
@@ -241,30 +254,31 @@ func _car() -> void:
 	# фары
 	for x in [-0.62, 0.62]:
 		var sp := SpotLight3D.new()
-		sp.light_color = Color(1, 0.92, 0.75)
-		sp.light_energy = 22.0
+		sp.light_color = Color(1, .84, .64)
+		sp.light_energy = 10.5
 		sp.spot_range = 40.0
 		sp.spot_angle = 26.0
 		sp.spot_attenuation = 0.8
 		sp.shadow_enabled = x < 0
-		sp.light_volumetric_fog_energy = 1.4
+		sp.light_volumetric_fog_energy = .18
 		sp.position = Vector3(x, 0.85, -2.8)
 		sp.rotation_degrees = Vector3(-6, 0, 0)
 		car.add_child(sp)
 		spots.append(sp)
-	var tail := OmniLight3D.new()
-	tail.light_color = Color(1, 0.1, 0.05)
-	tail.light_energy = 0.8
-	tail.omni_range = 3.0
-	tail.position = Vector3(0, 0.6, 3.6)
-	car.add_child(tail)
+	for side in [-1., 1.]:
+		var tail := OmniLight3D.new()
+		tail.light_color = Color(1, .09, .04)
+		tail.light_energy = .135
+		tail.omni_range = 1.95
+		tail.position = Vector3(side*.84, .45, 2.98)
+		car.add_child(tail)
 	car.position = Vector3(0.4, 0, 0)
 
 
 # ---------------- дождь ----------------
 func _rain() -> void:
 	var p := GPUParticles3D.new()
-	p.amount = 6000
+	p.amount = 8200
 	p.lifetime = 1.2
 	p.local_coords = false
 	p.visibility_aabb = AABB(Vector3(-20, -15, -20), Vector3(40, 30, 40))
@@ -278,13 +292,16 @@ func _rain() -> void:
 	pm.gravity = Vector3(0, -9.8, 0)
 	p.process_material = pm
 	var q := QuadMesh.new()
-	q.size = Vector2(0.006, 0.45)
+	q.size = Vector2(0.005, 0.34)
 	var qm := StandardMaterial3D.new()
 	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	qm.albedo_color = Color(0.75, 0.8, 0.9, 0.12)
+	qm.albedo_color = Color(0.75, 0.8, 0.9, 0.15)
 	qm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	qm.billboard_keep_scale = true
+	qm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	qm.distance_fade_min_distance = 1.2
+	qm.distance_fade_max_distance = 3.4
 	q.material = qm
 	p.draw_pass_1 = q
 	p.name = "Rain"
@@ -357,13 +374,13 @@ func _flash(power := 1.0) -> void:
 		flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(flash_rect)
 	var tw := create_tween()
-	tw.tween_property(flash_rect, "color:a", 0.55 * power, 0.04)
+	tw.tween_property(flash_rect, "color:a", 0.24 * power, 0.04)
 	tw.tween_property(flash_rect, "color:a", 0.08 * power, 0.08)
-	tw.tween_property(flash_rect, "color:a", 0.4 * power, 0.05)
+	tw.tween_property(flash_rect, "color:a", 0.18 * power, 0.05)
 	tw.tween_property(flash_rect, "color:a", 0.0, 0.5)
 	var tm := create_tween()
 	tm.tween_property(moon, "light_energy", 9.0 * power, 0.05)
-	tm.tween_property(moon, "light_energy", 0.9, 0.7)
+	tm.tween_property(moon, "light_energy", 1.12, 0.7)
 
 
 # ---------------- «камера» поверх картинки ----------------
@@ -375,6 +392,8 @@ func _post() -> void:
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://shaders/grain.gdshader")
+	sm.set_shader_parameter("fx", .21)
+	sm.set_shader_parameter("cinema", .78)
 	r.material = sm
 	layer.add_child(r)
 
@@ -406,7 +425,8 @@ func _house() -> void:
 	var h := Node3D.new()
 	h.position = Vector3(0, 0, HOUSE_Z)
 	add_child(h)
-	var dark := _mat(Color(0.12, 0.1, 0.09), "res://textures/servant_wood_basecolor.jpg", 0.7)
+	var dark := _mat(Color(.42,.385,.33), LANDSCAPE.ASSETS + "weathered_peeling_timber_diff_2k.jpg", .52)
+	dark.roughness = .58
 	# двухэтажный заброшенный дом (Sketchfab «Abandoned House», Leon.com, CC BY 4.0)
 	const HS := 1.25
 	var model: Node3D = (load("res://models/forest/house/house.gltf") as PackedScene).instantiate()
@@ -419,18 +439,43 @@ func _house() -> void:
 			var src: Material = mi.mesh.surface_get_material(si)
 			if src is BaseMaterial3D:
 				var m2: BaseMaterial3D = src.duplicate()
-				m2.albedo_color = m2.albedo_color * Color(0.55, 0.52, 0.5)
+				m2.albedo_color = m2.albedo_color * Color(.64,.62,.57)
 				mi.set_surface_override_material(si, m2)
 	# чердачное окошко во фронтоне: внутри горит свеча
-	var lit := _mat(Color(1, 0.6, 0.3))
-	lit.emission_enabled = true
-	lit.emission = Color(1, 0.55, 0.25)
-	lit.emission_energy_multiplier = 0.9
-	# два стекла — каждое ровно в своей раме (верхнее стекло выступает сильнее нижнего)
-	_box(Vector3(0.72, 0.82, 0.01), Vector3(ATTIC_WIN.x, 9.5, 4.072), lit, h)
-	_box(Vector3(0.72, 0.82, 0.01), Vector3(ATTIC_WIN.x, 8.5, 4.015), lit, h)
+	panes.shader = preload("res://shaders/intro_glass.gdshader")
+	panes.set_shader_parameter("stain", _noise_tex(.043, 61))
+	_box(Vector3(.72,.82,.01),Vector3(ATTIC_WIN.x,9.5,4.072),panes,h)
+	_box(Vector3(.72,.82,.01),Vector3(ATTIC_WIN.x,8.5,4.015),panes,h)
+	# Bargeboards, sill caps, crooked storm shutters and a chimney above the ridge.
+	var trim := _mat(Color(.21,.19,.16), LANDSCAPE.ASSETS + "weathered_peeling_timber_diff_2k.jpg", .6)
+	for side in [-1.,1.]:
+		var fascia := _box(Vector3(3.87,.145,.14), Vector3(3.87+side*1.36,9.21,5.075),trim,h)
+		fascia.rotation.z = -side*.774
+		for y in [2.77,6.36]:
+			var wx: float = 3.87+side*1.155
+			_box(Vector3(1.18,.09,.23),Vector3(wx,y-1.06,4.1),dark,h)
+			var shutter := Node3D.new()
+			h.add_child(shutter)
+			shutter.position = Vector3(wx+side*.755,y,4.104)
+			shutter.rotation.z = .085 if side > 0. and y > 5. else -.023
+			_box(Vector3(.52,2.04,.054),Vector3.ZERO,trim,shutter)
+			for dy in [-.83,.83]:
+				_box(Vector3(.53,.11,.043),Vector3(0,dy,.036),dark,shutter)
+	var brick := _mat(Color(.54,.51,.49),LANDSCAPE.ASSETS+"worn_brick_wall_diff_1k.jpg",.55)
+	_box(Vector3(.88,3.1,.82),Vector3(-3.81,8.33,-.72),brick,h)
+	_box(Vector3(1.06,.2,1.01),Vector3(-3.81,9.89,-.72),trim,h)
+	# Cold indirect light under the eaves, independent of the candle.
+	var wash := OmniLight3D.new()
+	wash.position = Vector3(-2.,6.2,8.4)
+	wash.light_color = Color(.48,.65,.86)
+	wash.light_energy = 3.1
+	wash.omni_range = 14.
+	wash.light_volumetric_fog_energy = .15
+	h.add_child(wash)
+
+
 	window_light = OmniLight3D.new()
-	window_light.light_color = Color(1, 0.6, 0.3)
+	window_light.light_color = Color(1,.54,.24)
 	window_light.light_energy = 0.6
 	window_light.omni_range = 5.0
 	window_light.position = ATTIC_WIN + Vector3(0, 0, 0.6)
@@ -443,14 +488,21 @@ func _house() -> void:
 			var pk := _box(Vector3(0.12, rng.randf_range(1.1, 1.4), 0.05), Vector3(x, 0.6, z), dark)
 			pk.rotation.z = rng.randf_range(-0.08, 0.08)
 		x += 0.28
-	for xx in [-14.0, 14.0]:
-		_box(Vector3(0.05, 0.08, 1), Vector3(0, 0, 0), dark).visible = false
+	for side in [-1.,1.]:
+		for dx in [1.88,5.65,9.38,13.2]:
+			_box(Vector3(.205,1.68,.22),Vector3(dx*side,.7,z+.03),trim)
+			_box(Vector3(.25,.085,.27),Vector3(dx*side,1.53,z+.03),dark)
+		for j in 4:
+			_plant("res://models/forest/fir/fir%d.glb" % (j%3), "fir",
+				Vector3(side*(7.45+j*1.45),-.26,z-1.-rng.randf_range(0.,4.)),rng.randf_range(1.1,2.1))
+
+
 	_box(Vector3(12.2, 0.08, 0.06), Vector3(-7.9, 0.9, z - 0.05), dark)
 	_box(Vector3(12.2, 0.08, 0.06), Vector3(7.9, 0.9, z - 0.05), dark)
 	_box(Vector3(12.2, 0.08, 0.06), Vector3(-7.9, 0.35, z - 0.05), dark)
 	_box(Vector3(12.2, 0.08, 0.06), Vector3(7.9, 0.35, z - 0.05), dark)
 	# деревья за домом и по бокам двора
-	for i in 18:
+	for i in 30:
 		var side := -1 if i % 2 == 0 else 1
 		_plant("res://models/forest/pine/pine%d.glb" % (i % 3), "pine",
 			Vector3(side * rng.randf_range(9.0, 26.0), 0, HOUSE_Z - rng.randf_range(-8.0, 22.0)), rng.randf_range(0.9, 1.2))
@@ -559,8 +611,13 @@ func _finish() -> void:
 func _process(delta: float) -> void:
 	t += delta
 	_timeline()
+	if finished:
+		return
 	# машина
 	car.position.z -= speed * delta
+	var z := car.position.z
+	car.position.x = .18 + LANDSCAPE.bend(z)
+	car.rotation.y = atan((LANDSCAPE.bend(z + 1.) - LANDSCAPE.bend(z - 1.)) * .5)
 	car_model.position.y = 0.02 * sin(t * 9.0) * clampf(speed / SPEED, 0.0, 1.0) + 0.012 * sin(t * 3.7)
 	car_model.rotation.z = 0.01 * sin(t * 2.3)
 	for w in wheels:
@@ -571,35 +628,41 @@ func _process(delta: float) -> void:
 	_camera(delta)
 	($Rain as GPUParticles3D).global_position = cam.global_position + Vector3(0, 8, -12)
 	if window_light:
-		window_light.light_energy = (0.0 if randf() < 0.03 else 0.6 * randf_range(0.8, 1.0)) if not events.has("win_off") else 0.0
+		var flame := 0. if events.has("win_off") else .94 + .08*sin(t*17.) + .05*sin(t*7.3)
+		window_light.light_energy = flame * 1.36
+		panes.set_shader_parameter("flame",flame*1.64)
 
 
-func _camera(delta: float) -> void:
+func _camera(_delta: float) -> void:
 	var c := car.global_position
 	match shot:
 		"chase":
-			var target := c + Vector3(-1.2, 1.9, 7.5)
-			cam.global_position = cam.global_position.lerp(target, 1.0 - exp(-delta * 3.0))
-			cam.look_at(c + Vector3(0, 1.0, -8.0))
+			var k := smoothstep(5., 22.8, t)
+			cam.fov = lerpf(53., 45., k)
+			var back := lerpf(9.2, 7.85, k)
+			var offset := Vector3(lerpf(-1.46,1.48,k), 2.04-.65*sin(k*PI), back)
+			cam.global_position = c + offset + Vector3.RIGHT * (LANDSCAPE.bend(c.z + back) - LANDSCAPE.bend(c.z))
+			cam.look_at(Vector3(LANDSCAPE.bend(c.z-6.),1.12,c.z-6.))
 		"roadside":
-			cam.look_at(c + Vector3(0, 0.9, 0))
+			cam.fov = 53.
+			cam.global_position = Vector3(4.35,.79,-174.9)
+			cam.look_at(c + Vector3(0, .86, 0))
 		"close":
-			var target := c + Vector3(0.9, 2.5, 6.8)
-			cam.global_position = cam.global_position.lerp(target, 1.0 - exp(-delta * 5.0))
-			cam.look_at(c + Vector3(0.6, 0.9, -16.0))
+			cam.fov = lerpf(49.,40.,smoothstep(28.,32.,t))
+			cam.global_position = c + Vector3(1.92,2.48,7.24)
+			cam.look_at(c + Vector3(1.,.96,-13.))
 		"house":
-			cam.look_at(Vector3(0, 4.6, HOUSE_Z + 2.0).lerp(c + Vector3(0, 1, 0), 0.22))
-	cam.global_position += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.004
+			var k := smoothstep(37., 48., t)
+			cam.fov = lerpf(52., 40., k)
+			cam.global_position = Vector3(-5.8 + 1.5*k,1.12 + 1.08*k,HOUSE_Z+21.3-1.1*k)
+			cam.look_at(Vector3(.7+k,4.84+1.26*k,HOUSE_Z+2.9))
+	# Bounded motion, independent of the frame rate.
+	cam.global_position += Vector3(sin(t*2.7),sin(t*4.1),0) * .009
 
 
-func _cut(name: String, pos: Vector3 = Vector3.ZERO) -> void:
-	shot = name
-	if name == "chase":
-		cam.global_position = car.global_position + Vector3(-1.2, 1.9, 7.5)
-	elif name == "close":
-		cam.global_position = car.global_position + Vector3(0.9, 2.5, 6.8)
-	else:
-		cam.global_position = pos
+func _cut(next_shot: String) -> void:
+	shot = next_shot
+	cam.reset_physics_interpolation()
 
 
 func _timeline() -> void:
@@ -639,8 +702,7 @@ func _timeline() -> void:
 		_sfx("beep", -10.0, 0.9)
 	# 23–28 с: машина проносится мимо камеры у обочины
 	if _at(23.0, "roadside"):
-		var zc := car.global_position.z - 26.0
-		_cut("roadside", Vector3(6.0, 1.1, zc))
+		_cut("roadside")
 	if _at(25.6, "whoosh"):
 		_sfx("whoosh", -5.0)
 	# 28–37 с: помехи по радио, девочка у дороги, торможение
@@ -685,7 +747,7 @@ func _timeline() -> void:
 	if _at(37.0, "house"):
 		car.position.z = HOUSE_Z + 46.0
 		speed = 6.0
-		_cut("house", Vector3(-5.0, 1.5, HOUSE_Z + 19.5))
+		_cut("house")
 		_hit("house", -2.0)
 		_flash(0.6)
 	if _at(37.6, "bell"):
@@ -709,8 +771,7 @@ func _timeline() -> void:
 		bigtitle.modulate.a = 1.0
 		create_tween().tween_property(bigtitle, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		engine_snd.volume_db = -30.0
-	if _at(47.0, "win_off"):
-		pass
+	_at(47.0, "win_off")
 	if _at(49.0, "fadeout"):
 		create_tween().tween_property(black, "color:a", 1.0, 2.0)
 		for k in loops:
