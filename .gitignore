@@ -2504,3 +2504,5 @@
 !/scripts/intro_landscape.gd.uid
 !/shaders/intro_*.gdshader
 !/shaders/intro_*.gdshader.uid
+!/scripts/intro_sedan.gd
+!/scripts/intro_sedan.gd.uid

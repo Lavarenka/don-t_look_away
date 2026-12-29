@@ -14,6 +14,7 @@ const FLICKER = preload("res://scripts/flicker.gd")
 const LANDSCAPE = preload("res://scripts/intro_landscape.gd")
 var land := LANDSCAPE.new()
 var panes := ShaderMaterial.new()
+var sedan := preload("res://scripts/intro_sedan.gd").new()
 var car: Node3D
 var car_model: Node3D
 var wheels: Array[Node3D] = []
@@ -273,6 +274,7 @@ func _car() -> void:
 		tail.position = Vector3(side*.84, .45, 2.98)
 		car.add_child(tail)
 	car.position = Vector3(0.4, 0, 0)
+	sedan.setup(car, car_model, wheels)
 
 
 # ---------------- дождь ----------------
@@ -618,10 +620,9 @@ func _process(delta: float) -> void:
 	var z := car.position.z
 	car.position.x = .18 + LANDSCAPE.bend(z)
 	car.rotation.y = atan((LANDSCAPE.bend(z + 1.) - LANDSCAPE.bend(z - 1.)) * .5)
-	car_model.position.y = 0.02 * sin(t * 9.0) * clampf(speed / SPEED, 0.0, 1.0) + 0.012 * sin(t * 3.7)
-	car_model.rotation.z = 0.01 * sin(t * 2.3)
-	for w in wheels:
-		w.rotate_object_local(Vector3.RIGHT, -speed / 0.35 * delta)
+	# Wheelbase times local curvature, with the car travelling towards -Z.
+	var steer := -3.5 * (LANDSCAPE.bend(z + 1.) - 2.*LANDSCAPE.bend(z) + LANDSCAPE.bend(z - 1.))
+	sedan.update(t, delta, speed, steer)
 	engine_snd.pitch_scale = 0.75 + 0.35 * clampf(speed / SPEED, 0.0, 1.0)
 	if not events.has("bigtitle"):
 		engine_snd.volume_db = -10.0 + 10.0 * clampf(speed / SPEED, 0.0, 1.0)
@@ -643,10 +644,15 @@ func _camera(_delta: float) -> void:
 			var offset := Vector3(lerpf(-1.46,1.48,k), 2.04-.65*sin(k*PI), back)
 			cam.global_position = c + offset + Vector3.RIGHT * (LANDSCAPE.bend(c.z + back) - LANDSCAPE.bend(c.z))
 			cam.look_at(Vector3(LANDSCAPE.bend(c.z-6.),1.12,c.z-6.))
+		"windshield":
+			var slide := smoothstep(14.2,18.6,t)
+			cam.fov = lerpf(31.,26.,slide)
+			cam.global_position = car.to_global(Vector3(-1.28+.74*slide,1.79,-2.86))
+			cam.look_at(car.to_global(Vector3(-.21,1.54,-.24)))
 		"roadside":
 			cam.fov = 53.
-			cam.global_position = Vector3(4.35,.79,-174.9)
-			cam.look_at(c + Vector3(0, .86, 0))
+			cam.global_position = Vector3(4.35,.79+.73*smoothstep(24.8,26.6,t),-174.9)
+			cam.look_at(c + Vector3(0, 1.02, 0))
 		"close":
 			cam.fov = lerpf(49.,40.,smoothstep(28.,32.,t))
 			cam.global_position = c + Vector3(1.92,2.48,7.24)
@@ -696,6 +702,10 @@ func _timeline() -> void:
 		_flash(0.8)
 	if _at(12.6, "thunder1"):
 		_hit("thunder", -5.0)
+	if _at(14.2, "driver_in"):
+		_cut("windshield")
+	if _at(18.6, "driver_out"):
+		_cut("chase")
 	if _at(18.5, "tension"):
 		_hit("tension", -4.0)       # нарастание: пик ровно к появлению девочки (30.5 с)
 	if _at(22.8, "beep2"):
