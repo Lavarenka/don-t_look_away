@@ -2506,3 +2506,5 @@
 !/shaders/intro_*.gdshader.uid
 !/scripts/intro_sedan.gd
 !/scripts/intro_sedan.gd.uid
+!/audio/intro/arrival_impact.ogg
+!/audio/intro/arrival_impact.ogg.import

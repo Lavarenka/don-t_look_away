@@ -159,3 +159,9 @@ https://polyhaven.com/a/grass_medium_01 · https://polyhaven.com/a/fern_02
 https://polyhaven.com/a/shrub_02 · https://polyhaven.com/a/rock_moss_set_01
 https://polyhaven.com/a/weathered_peeling_timber · https://polyhaven.com/a/worn_brick_wall
 Растения и камни экспортированы в OBJ, прозрачность листьев упакована в PNG.
+
+Вступление · audio/intro/arrival_impact.ogg
+- Финал «Удар» и фрагменты его темы в поездке — монтаж оригинальной музыки,
+  созданной для игры с помощью OpenAI Sound.
+- Окружение и эффекты — записи из библиотеки проекта Sonniss GDC 2026 (см. выше),
+  звуки из audio/intro, beep, whoosh, whisper и living/breath0 (источники выше).

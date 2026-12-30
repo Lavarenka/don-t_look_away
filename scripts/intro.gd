@@ -29,8 +29,8 @@ var girl: Node3D
 var spots: Array[SpotLight3D] = []
 var head_glow: Array[StandardMaterial3D] = []
 var lights_on := true
-var radio: AudioStreamPlayer
-var engine_snd: AudioStreamPlayer3D
+var soundtrack := AudioStreamPlayer.new()
+var audio_latency := 0.0
 var window_light: OmniLight3D
 var black: ColorRect
 var title: Label
@@ -39,7 +39,6 @@ var bigtitle: Label
 var events := {}
 var moon: DirectionalLight3D
 var flash_rect: ColorRect
-var loops := {}              ## фоновые петли: имя → AudioStreamPlayer
 var finished := false
 
 
@@ -312,56 +311,12 @@ func _rain() -> void:
 
 # ---------------- звук ----------------
 func _audio() -> void:
-	# лимитер на общем выходе: громкие удары не «хрипят»
 	SETTINGS.master_fx(false)
-	# звуки — из бесплатного набора Sonniss GDC 2026 (см. CREDITS.txt), сведены скриптом gen_intro_audio.py
-	_loop("storm", -6.0)
-	_loop("wind", -12.0)
-	_loop("drone", -60.0)
-	radio = _loop("radio", -60.0, false)
-	var eng := AudioStreamPlayer3D.new()
-	engine_snd = eng
-	var st: AudioStreamOggVorbis = load("res://audio/intro/i_engine.ogg")
-	st.loop = true
-	eng.stream = st
-	eng.volume_db = 0.0
-	eng.unit_size = 7.0
-	car.add_child(eng)
-	eng.play()
-
-
-## Фоновая петля (дождь, ветер, гул).
-func _loop(n: String, db: float, start := true) -> AudioStreamPlayer:
-	var a := AudioStreamPlayer.new()
-	var st: AudioStreamOggVorbis = load("res://audio/intro/i_%s.ogg" % n)
-	st.loop = true
-	a.stream = st
-	a.volume_db = db
-	add_child(a)
-	if start:
-		a.play()
-	loops[n] = a
-	return a
-
-
-## Плавно изменить громкость петли.
-func _vol(n: String, db: float, sec: float) -> void:
-	if loops.has(n):
-		if not loops[n].playing:
-			loops[n].play()
-		create_tween().tween_property(loops[n], "volume_db", db, sec)
-
-
-## Разовый звук заставки.
-func _hit(n: String, db := 0.0, from := 0.0) -> AudioStreamPlayer:
-	var a := AudioStreamPlayer.new()
-	a.stream = load("res://audio/intro/i_%s.ogg" % n)
-	a.volume_db = db
-	add_child(a)
-	a.finished.connect(a.queue_free)
-	a.play(from)
-	loops["_" + n] = a
-	return a
+	# Готовый стереомикс длится 51,5 с. Голоса по-прежнему загружаются по языку отдельно.
+	soundtrack.stream = preload("res://audio/intro/arrival_impact.ogg")
+	soundtrack.volume_db = -6.0  # компенсируем усиление в SETTINGS.master_fx
+	add_child(soundtrack)
+	audio_latency = AudioServer.get_output_latency()
 
 
 ## Молния: вспышка неба и экрана.
@@ -569,16 +524,6 @@ func _ui() -> void:
 	layer.add_child(skip)
 
 
-func _sfx(n: String, db := 0.0, pitch := 1.0) -> void:
-	var a := AudioStreamPlayer.new()
-	a.stream = load("res://audio/%s.wav" % n)
-	a.volume_db = db
-	a.pitch_scale = pitch
-	add_child(a)
-	a.finished.connect(a.queue_free)
-	a.play()
-
-
 func _set_lights(on: bool) -> void:
 	lights_on = on
 	for sp in spots:
@@ -605,13 +550,27 @@ func _finish() -> void:
 	if finished:
 		return
 	finished = true
+	soundtrack.stop()
 	Engine.set_meta("after_intro", true)      # меню сразу покажет загрузку уровня
 	get_tree().change_scene_to_file(GAME_MENU)
 
 
 # ---------------- сценарий заставки ----------------
 func _process(delta: float) -> void:
+	if finished:
+		return
+	# Запускаем после сборки сцены. При долгом кадре догоняем запись, не повторяя события.
+	var previous := t
+	if not events.has("start"):
+		soundtrack.play()
 	t += delta
+	if soundtrack.playing:
+		var played := soundtrack.get_playback_position() + AudioServer.get_time_since_last_mix() - audio_latency
+		if played > 0.0:
+			# Сглаживаем колебания аудиобуфера. После зависания сразу возвращаемся к звуку.
+			var weight := 1.0 if absf(played - t) > 0.12 else 1.0 - exp(-10.0 * delta)
+			t = maxf(previous, lerpf(t, played, weight))
+	delta = t - previous
 	_timeline()
 	if finished:
 		return
@@ -623,9 +582,6 @@ func _process(delta: float) -> void:
 	# Wheelbase times local curvature, with the car travelling towards -Z.
 	var steer := -3.5 * (LANDSCAPE.bend(z + 1.) - 2.*LANDSCAPE.bend(z) + LANDSCAPE.bend(z - 1.))
 	sedan.update(t, delta, speed, steer)
-	engine_snd.pitch_scale = 0.75 + 0.35 * clampf(speed / SPEED, 0.0, 1.0)
-	if not events.has("bigtitle"):
-		engine_snd.volume_db = -10.0 + 10.0 * clampf(speed / SPEED, 0.0, 1.0)
 	_camera(delta)
 	($Rain as GPUParticles3D).global_position = cam.global_position + Vector3(0, 8, -12)
 	if window_light:
@@ -676,12 +632,10 @@ func _timeline() -> void:
 	if _at(0.0, "start"):
 		_cut("chase")
 	if _at(0.8, "title"):
-		_hit("boom_open", -3.0)
 		title.text = tr("INTRO_02")
 		title.modulate.a = 0.0
 		create_tween().tween_property(title, "modulate:a", 1.0, 1.2)
 	if _at(3.6, "fadein"):
-		_vol("drone", -9.0, 6.0)
 		create_tween().tween_property(title, "modulate:a", 0.0, 1.0)
 		create_tween().tween_property(black, "color:a", 0.0, 2.2)
 	# 5–23 с: автоответчик
@@ -692,35 +646,23 @@ func _timeline() -> void:
 		[18.6, "INTRO_06"],
 		[22.6, ""],
 	]
-	if _at(5.0, "beep1"):
-		_sfx("beep", -10.0)
 	for i in lines.size():
 		if _at(lines[i][0], "line%d" % i):
 			sub.text = tr(lines[i][1]) if lines[i][1] != "" else ""
 			_voice(lines[i][1])
 	if _at(12.2, "lightning1"):
 		_flash(0.8)
-	if _at(12.6, "thunder1"):
-		_hit("thunder", -5.0)
 	if _at(14.2, "driver_in"):
 		_cut("windshield")
 	if _at(18.6, "driver_out"):
 		_cut("chase")
-	if _at(18.5, "tension"):
-		_hit("tension", -4.0)       # нарастание: пик ровно к появлению девочки (30.5 с)
-	if _at(22.8, "beep2"):
-		_sfx("beep", -10.0, 0.9)
 	# 23–28 с: машина проносится мимо камеры у обочины
 	if _at(23.0, "roadside"):
 		_cut("roadside")
-	if _at(25.6, "whoosh"):
-		_sfx("whoosh", -5.0)
 	# 28–37 с: помехи по радио, девочка у дороги, торможение
 	if _at(28.0, "close"):
 		_cut("close")
-		_vol("radio", -10.0, 2.5)
 	if _at(29.8, "whisper"):
-		_sfx("whisper", -2.0, 1.25)
 		sub.text = tr("INTRO_07")
 		_voice("INTRO_07")
 	if _at(30.4, "flick1"):
@@ -731,14 +673,7 @@ func _timeline() -> void:
 		var d := car.global_position - girl.global_position
 		girl.rotation.y = atan2(d.x, d.z)
 		girl.visible = true
-		_hit("ghost", -1.0)
 	if _at(31.0, "brake"):
-		_hit("skid", 0.0)
-		# после визга тормозов — тишина, только дождь
-		if loops.has("_tension") and is_instance_valid(loops["_tension"]):
-			loops["_tension"].stop()
-		_vol("drone", -40.0, 0.4)
-		_vol("radio", -80.0, 0.1)
 		create_tween().tween_property(self, "speed", 0.0, 1.1).set_ease(Tween.EASE_OUT)
 		sub.text = ""
 	if _at(31.3, "flick2"):
@@ -746,33 +681,17 @@ func _timeline() -> void:
 	if _at(31.55, "girl_gone"):
 		girl.visible = false
 		_set_lights(true)
-	if _at(31.9, "breath"):
-		_hit("breath", -2.0)
-	if _at(33.0, "rumble"):
-		_hit("rumble", -3.0)
 	if _at(35.0, "go"):
-		_vol("drone", -12.0, 3.0)
 		create_tween().tween_property(self, "speed", SPEED * 0.8, 2.5).set_ease(Tween.EASE_IN)
 	# 37–52 с: дом
 	if _at(37.0, "house"):
 		car.position.z = HOUSE_Z + 46.0
 		speed = 6.0
 		_cut("house")
-		_hit("house", -2.0)
 		_flash(0.6)
-	if _at(37.6, "bell"):
-		_hit("bell", -4.0)
-	if _at(38.5, "low"):
-		_hit("low", -3.0)
-	if _at(41.5, "title_sfx"):
-		_hit("title", -2.0)          # 3 с нарастания, удар ровно на 44.5 с — вместе с названием
-		_vol("drone", -30.0, 3.0)
-		_vol("wind", -20.0, 3.0)
 	if shot == "house":
 		var rest := car.global_position.z - (HOUSE_Z + 14.5)
 		speed = minf(speed, sqrt(maxf(rest, 0.0) * 2.0 * 2.2))
-	if _at(42.0, "door"):
-		_hit("door", -6.0)
 	if _at(44.5, "bigtitle"):
 		# удар: вспышка молнии, название влетает с «толчком»
 		_flash(1.3)
@@ -780,12 +699,8 @@ func _timeline() -> void:
 		bigtitle.scale = Vector2(1.25, 1.25)
 		bigtitle.modulate.a = 1.0
 		create_tween().tween_property(bigtitle, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		engine_snd.volume_db = -30.0
 	_at(47.0, "win_off")
 	if _at(49.0, "fadeout"):
 		create_tween().tween_property(black, "color:a", 1.0, 2.0)
-		for k in loops:
-			if is_instance_valid(loops[k]) and not k.begins_with("_title"):
-				create_tween().tween_property(loops[k], "volume_db", -60.0, 2.4)
 	if _at(51.5, "end"):
 		_finish()
