@@ -324,6 +324,7 @@ func _press(k: int) -> void:
 		for n in 5:                                       # фальшивый аккорд
 			_note(n, randf_range(0.82, 0.9), -6.0)
 		L.player.flicker = 0.5
+		movement.wrong_note()
 		_turn_hidden_toy()
 		await get_tree().create_timer(1.0).timeout
 		L.busy = false
@@ -359,16 +360,14 @@ func _insert_key() -> Node3D:
 	box.add_child(piv)
 	mb_key = Node3D.new()
 	piv.add_child(mb_key)
-	var m: Node3D = load("res://models/props/mb_key.glb").instantiate()
+	var m: Node3D = load(L.inv.PROPS["mb_key"]).instantiate()
 	mb_key.add_child(m)
 	# у модели трубка вниз (-Y), «бабочка» в плоскости XY: трубку — к шкатулке (-X), крылья — вертикально
 	m.basis = Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)).scaled(Vector3.ONE * KEY_SCALE)
-	var lo := INF
-	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		var a: AABB = (mi as MeshInstance3D).get_aabb()
-		lo = minf(lo, a.position.y)
-		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.position = Vector3(-lo * KEY_SCALE - 0.012, 0.0, 0.0)     # трубка заходит на штырёк на 12 мм
+	# Полая трубка начинается в 26 мм от центра ключа. Глубина посадки 12 мм.
+	m.position.x = 0.026 * KEY_SCALE - 0.012
+	mb_key.rotation.x = -0.78
+	movement.fit_key(m)
 	mb_key.position.x = 0.07                                     # пока снаружи — въезжает твином
 	return piv
 
@@ -491,6 +490,7 @@ func _under_bed() -> void:
 # ---------------- разгадано: финал демки ----------------
 func _solve() -> void:
 	solved = true
+	movement.restore_window()
 	L.busy = true
 	var p = L.player
 	# мелодия сыграна — дверь детской тут же захлопывается: убежать уже не выйдет

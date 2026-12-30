@@ -40,7 +40,7 @@ const PROPS := {
 	"bedkey": "res://models/props/key_vera.glb",
 	"attic_key": "res://models/props/key_attic.glb",
 	"matches": "res://models/props/matchbox.glb",
-	"mb_key": "res://models/props/mb_key.glb",
+	"mb_key": "res://models/props/nocturne_key.glb",
 }          ## больше не унести
 ## как повернуть предмет к камере (ключи и крюк лежат плашмя — поднимаем кольцом к игроку)
 const POSE := {"key": Vector3(PI / 2, 0, 0.35), "bedkey": Vector3(PI / 2, 0, 0.35), "attic_key": Vector3(PI / 2, 0, 0.35), "hook": Vector3(PI / 2, 0, 0.55), "matches": Vector3(1.05, -0.5, 0), "mb_key": Vector3(0, 0, 0.4), "shard": Vector3(PI / 2 - 0.25, 0, 0.5)}
@@ -465,7 +465,18 @@ func _build_model(id: String) -> Node3D:
 	match id:
 		"key", "bedkey", "attic_key", "matches", "mb_key":
 			# модели из Blender (tools/blender/make_props.py, make_mbkey.py): геометрия + запечённые текстуры
-			root.add_child(load(PROPS[id]).instantiate())
+			var model: Node3D = load(PROPS[id]).instantiate()
+			if id == "mb_key":
+				# Под ярким светом витрины сохраняем тёплый цвет латуни.
+				for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+					for i in part.mesh.get_surface_count():
+						var mat := part.mesh.surface_get_material(i) as StandardMaterial3D
+						if mat and mat.resource_name == "Gilt":
+							var brass := mat.duplicate() as StandardMaterial3D
+							brass.albedo_color = Color("ce9856")
+							brass.roughness = 0.38
+							part.set_surface_override_material(i, brass)
+			root.add_child(model)
 		"shard":
 			root.add_child(glass_shard())
 	return root

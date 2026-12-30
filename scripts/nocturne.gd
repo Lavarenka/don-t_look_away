@@ -5,6 +5,11 @@ const MODEL = preload("res://models/nursery/nocturne.glb")
 const SURFACE = preload("res://shaders/nocturne.gdshader")
 const GRAIN = preload("res://textures/servant_wood_basecolor.jpg")
 const FINISH := {"Gilt": 1, "Rosewood": 2, "Champleve": 0, "Porcelain": 4}
+const PANES = preload("res://shaders/nocturne_window.gdshader")
+const FACE = preload("res://models/nursery/dormer.png")
+var window := ShaderMaterial.new()
+var mistakes := 0
+var haunting: Tween
 var drum: Node3D
 var left: Node3D
 var right: Node3D
@@ -18,6 +23,10 @@ var goal := 0.0
 
 
 func setup(box: Node3D) -> void:
+	window.shader = PANES
+	window.set_shader_parameter("visage", FACE)
+	window.set_shader_parameter("windows", Vector3.RIGHT)
+	window.set_shader_parameter("reveal", 0.0)
 	var model := MODEL.instantiate()
 	for child in model.get_children():
 		var part := child as MeshInstance3D
@@ -33,6 +42,9 @@ func setup(box: Node3D) -> void:
 			target = part
 		for i in target.mesh.get_surface_count():
 			var label := target.mesh.surface_get_material(i).resource_name
+			if label == "Windows":
+				target.set_surface_override_material(i, window)
+				continue
 			var kind := 3 if label.begins_with("Enamel") else int(FINISH[label])
 			if not surfaces.has(kind):
 				var mat := ShaderMaterial.new()
@@ -53,6 +65,7 @@ func dim(value: float) -> void:
 	if power == value:
 		return
 	power = value
+	window.set_shader_parameter("lamp", value)
 	for mat in surfaces.values():
 		mat.set_shader_parameter("lamp", value)
 
@@ -80,3 +93,39 @@ func _rotate(value: float) -> void:
 	drum.rotation.x = angle
 	left.rotation.y = angle * 1.6
 	right.rotation.y = -angle * 1.6
+
+## Сбой происходит только при неверном вводе, а не при каждой ноте фальшивого аккорда.
+## Цикл: правое окно, левое, лицо в мансарде.
+func wrong_note() -> void:
+	mistakes += 1
+	var step := mistakes % 3
+	_dark_windows()
+	var pane: Vector3 = [Vector3.RIGHT, Vector3.UP, Vector3.BACK][step]
+	haunting.tween_property(window, "shader_parameter/windows", pane, 0.08)
+	haunting.tween_property(window, "shader_parameter/windows", pane * 0.3, 0.045)
+	haunting.tween_property(window, "shader_parameter/windows", pane, 0.14)
+	if step == 0:
+		haunting.tween_interval(0.13)
+		haunting.tween_property(window, "shader_parameter/windows", Vector3.ZERO, 0.11)
+		haunting.tween_property(window, "shader_parameter/reveal", 1.0, 0.38).set_trans(Tween.TRANS_SINE)
+
+
+func _dark_windows() -> void:
+	if haunting and haunting.is_valid():
+		haunting.kill()
+	haunting = create_tween()
+	haunting.tween_property(window, "shader_parameter/windows", Vector3.ZERO, 0.095)
+	haunting.parallel().tween_property(window, "shader_parameter/reveal", 0.0, 0.095)
+
+
+func restore_window() -> void:
+	_dark_windows()
+	haunting.tween_property(window, "shader_parameter/windows", Vector3.RIGHT, 0.3)
+
+
+func fit_key(model: Node3D) -> void:
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count():
+			var label := part.mesh.surface_get_material(i).resource_name
+			part.set_surface_override_material(i, surfaces[FINISH[label]])
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

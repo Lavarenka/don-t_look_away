@@ -2516,3 +2516,9 @@
 !/scripts/nocturne.gd.uid
 !/shaders/nocturne.gdshader
 !/shaders/nocturne.gdshader.uid
+!/models/props/nocturne_key.glb
+!/models/props/nocturne_key.glb.import
+!/models/nursery/dormer.png
+!/models/nursery/dormer.png.import
+!/shaders/nocturne_window.gdshader
+!/shaders/nocturne_window.gdshader.uid
