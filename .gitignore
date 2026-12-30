@@ -2508,3 +2508,11 @@
 !/scripts/intro_sedan.gd.uid
 !/audio/intro/arrival_impact.ogg
 !/audio/intro/arrival_impact.ogg.import
+
+# Nursery music box
+!/models/nursery/nocturne.glb
+!/models/nursery/nocturne.glb.import
+!/scripts/nocturne.gd
+!/scripts/nocturne.gd.uid
+!/shaders/nocturne.gdshader
+!/shaders/nocturne.gdshader.uid

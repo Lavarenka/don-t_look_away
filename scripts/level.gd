@@ -1825,6 +1825,10 @@ func _process(delta: float) -> void:
 
 	if not busy and not note_panel.visible:
 		var tg := _target()
+		# Вблизи шкатулки строка под прицелом перекрывает ряд клавиш.
+		var hint_y := 128.0 if tg == "n_box" or tg.begins_with("n_k") else 30.0
+		if not is_equal_approx(hint_label.offset_top, hint_y):
+			hint_label.position.y += hint_y - hint_label.offset_top
 		hint_label.text = _hint_text(HINTS.get(tg, extra_hints.get(tg, "")))
 	else:
 		hint_label.text = ""

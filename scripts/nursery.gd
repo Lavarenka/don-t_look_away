@@ -36,6 +36,7 @@ const BED_GRAB := true
 const BED_GIRL_SCARE := false
 var bed_grab: Node
 var toys := ["NBear", "NDuck", "NHorse", "NElephant", "NRockChair"]
+var movement := preload("res://scripts/nocturne.gd").new()
 var wound := false            ## шкатулка заведена ключиком (ключик спрятан за портретом в коридоре)
 
 # ---- прятки: после мелодии Аня прячется, Миша водит ----
@@ -84,7 +85,11 @@ func _ready() -> void:
 		L.targets.append({"id": "n_d%d" % (i + 1), "pos": d.global_position, "th": 0.35 if i < 4 else 0.45, "dist": 2.2})
 		L.extra_hints["n_d%d" % (i + 1)] = "NUR_12" if i < 4 else "NUR_13"
 	var mb: Node3D = L.get_node("MusicBox")
-	_rebuild_box(mb)
+	mb.add_child(movement)
+	movement.setup(mb)
+	var stem: MeshInstance3D = mb.get_node("Crank")
+	stem.scale = Vector3(0.6, 0.38, 0.6)
+	stem.position = Vector3(0.1314, 0.05, 0.0)
 	L.targets.append({"id": "n_box", "pos": mb.global_position + Vector3(0, 0.05, -0.04), "th": 0.18, "dist": 1.8})
 	L.extra_hints["n_box"] = "NUR_14"
 	for sp in SPOTS:
@@ -229,35 +234,14 @@ func _end_dance(close: bool) -> void:
 
 func _process(delta: float) -> void:
 	_update_dance(delta)
+	movement.dim(look.power)
 	if seen.has("note") and not wound:
 		L.extra_hints["n_box"] = "NUR_BOX_WIND" if L.inv.has("mb_key") else "NUR_20"
 	if hiding:
 		_update_hide(delta)
 
 
-## Случайные номера на рисунках: дорисовываем цифру мелком в кружок в углу.
-## Шкатулка из Blender (models/nursery/music_box.glb): узлы те же, меняются только меши.
-## Клавиши: жёлтая, красная, синяя, зелёная, чёрная.
-func _rebuild_box(mb: Node3D) -> void:
-	var src: Node3D = load("res://models/nursery/music_box.glb").instantiate()
-	for nm in ["Body", "Inner", "LidHinge/Lid", "Key0", "Key1", "Key2", "Key3", "Key4"]:
-		var dst := mb.get_node_or_null(nm) as MeshInstance3D
-		var from := src.find_child(nm.get_file(), true, false) as MeshInstance3D
-		if dst == null or from == null:
-			continue
-		dst.mesh = from.mesh
-		for i in dst.get_surface_override_material_count():
-			dst.set_surface_override_material(i, null)
-		if nm.begins_with("Key") and nm != "Key4":
-			# цветные клавиши чуть светятся — видны в полутьме, как раньше
-			var m := (from.mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
-			m.emission_enabled = true
-			m.emission = m.albedo_color
-			m.emission_energy_multiplier = 0.25
-			dst.set_surface_override_material(0, m)
-	src.free()
-
-
+## Номера на рисунках остаются случайными, цвета клавиш фиксированы.
 func _number_drawings() -> void:
 	nums.shuffle()
 	CODE.clear()
@@ -328,10 +312,6 @@ func _show(i: int) -> void:
 
 # ---------------- шкатулка ----------------
 func _press(k: int) -> void:
-	var key: Node3D = L.get_node("MusicBox/Key%d" % k)
-	var tw := create_tween()
-	tw.tween_property(key, "position:y", 0.1, 0.06)
-	tw.tween_property(key, "position:y", 0.107, 0.12)
 	_note(k)
 	if k == CODE[progress]:
 		progress += 1
@@ -374,10 +354,6 @@ const STEM_END := 0.1428      ## конец штырька-гнезда (по X 
 ## Ключик на оси гнезда (pivot крутится вокруг X шкатулки). Возвращает pivot; ключик пока снаружи.
 func _insert_key() -> Node3D:
 	var box: Node3D = L.get_node("MusicBox")
-	var stem: MeshInstance3D = box.get_node("Crank")
-	# штырёк короче и тоньше — на него надевается трубка ключика
-	stem.scale = Vector3(0.6, 0.38, 0.6)
-	stem.position = Vector3(0.12 + 0.0114, 0.05, 0.0)
 	var piv := Node3D.new()
 	piv.position = Vector3(STEM_END, 0.05, 0.0)
 	box.add_child(piv)
@@ -401,12 +377,14 @@ func _insert_key() -> Node3D:
 func _turn_key(piv: Node3D, n: int, t := 0.36) -> void:
 	for i in n:
 		var tw := create_tween()
+		movement.advance(-PI / 3.0, t)
 		tw.tween_property(piv, "rotation:x", piv.rotation.x - PI, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await tw.finished
 		await get_tree().create_timer(0.12).timeout
 
 
 func _note(k: int, pitch := 1.0, db := -2.0) -> void:
+	movement.strike(k)
 	var a := AudioStreamPlayer3D.new()
 	a.stream = L._stream("mb_note%d" % k)
 	a.pitch_scale = pitch
