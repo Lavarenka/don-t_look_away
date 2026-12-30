@@ -1,5 +1,6 @@
 extends Node3D
 ## Столярка и латунь собираются один раз. На каждый материал одна поверхность.
+const Album := preload("res://scripts/foyer_album.gd")
 const WOOD := preload("res://textures/servant_wood_basecolor.jpg")
 const GRAIN := preload("res://textures/pbr/rusty_metal_03_arm_2k.jpg")
 # Обои на |X| = 1.9225, начало координат мебели на |X| = 1.81.
@@ -122,18 +123,12 @@ func _rim(p: Vector3,w: float,h: float,r: float,z: float,col: Color) -> void:
 		_box(p+Vector3(0,k*(h+r)*0.5,0),Vector3(w,r,z),col)
 
 
-func _frame(p: Vector3,w: float,h: float,texture: Texture2D) -> void:
+func _mirror_frame(p: Vector3,w: float,h: float) -> void:
 	_box(p,Vector3(w+0.078,h+0.078,0.035),dark)
 	_rim(p+Vector3.BACK*0.024,w+0.036,h+0.036,0.022,0.023,honey)
 	_rim(p+Vector3.BACK*0.022,w,h,0.007,0.015,bronze)
 	_rim(p+Vector3.BACK*0.022,w+0.017,h+0.017,0.009,0.011,dark)
 	_rim(p+Vector3.BACK*0.031,w+0.071,h+0.071,0.004,0.008,bronze)
-	if texture:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = texture
-		mat.albedo_color = Color("dac6a8")
-		mat.roughness = 0.54
-		_part(flat,Transform3D(Basis.from_scale(Vector3(w,h,1)),p+Vector3.BACK*0.019),mat)
 
 
 func _solid(p: Vector3,size: Vector3) -> void:
@@ -154,17 +149,24 @@ func _model(scene: PackedScene,p: Vector3,yaw: float,scale_k: float) -> void:
 
 
 func setup() -> void:
+	var album := Album.new()
+	# Узел со старой картины оставляем для анимации падения.
+	var falling: Node3D = get_parent().level.get_node("HallPainting")
+	for mesh in falling.find_children("*","MeshInstance3D",true,false):
+		mesh.hide()
+	album.hang(self,Album.BRIDE,Vector3(0,0,.019),.586,.78,1.46)
+	_flush(falling)
 	basis_frame = Transform3D(Basis(Vector3.UP,PI/2),Vector3(-1.81,0,4.46))
 	_rack()
 	_flush()
 	basis_frame.origin.z = 1.78
 	_model(preload("res://models/attic/attic_trunk.glb"),Vector3(0,0.005,0.32),0.045,1.0)
 	_solid(Vector3(0,0.255,0.32),Vector3(0.91,0.52,0.52))
-	_frame(Vector3(0,1.47,PHOTO_DEPTH),0.41,0.53,preload("res://textures/portrait_stepan.png"))
-	_frame(Vector3(0.48,1.68,PHOTO_DEPTH),0.23,0.29,preload("res://textures/portrait_vera.png"))
-	_frame(Vector3(0.48,1.25,PHOTO_DEPTH),0.18,0.24,preload("res://textures/portrait_anya.png"))
+	album.hang(self,Album.STEPAN,Vector3(0,1.47,PHOTO_DEPTH),.375,.5,1.08)
+	album.hang(self,Album.VERA,Vector3(.48,1.68,PHOTO_DEPTH),.213,.284,.78)
+	album.hang(self,Album.ANYA,Vector3(.48,1.25,PHOTO_DEPTH),.18,.24,.69)
 	basis_frame = Transform3D(Basis(Vector3.UP,-PI/2),Vector3(1.81,0,1.79))
-	_frame(Vector3(0,1.36,0.047),0.80,1.62,null)
+	_mirror_frame(Vector3(0,1.36,0.047),0.80,1.62)
 	_rim(Vector3(0,1.36,0.057),0.89,1.71,0.032,0.05,dark)
 	_box(Vector3(0,2.265,0.076),Vector3(1.026,0.05,0.14),honey)
 	_box(Vector3(0,0.465,0.098),Vector3(1.04,0.051,0.21),honey)
@@ -176,8 +178,8 @@ func setup() -> void:
 		_rod(Vector3(0.46*s,0.612,0.084),Vector3(0.46*s,2.211,0.084),0.009,honey)
 		_box(Vector3(0.45*s,2.207,0.081),Vector3(0.093,0.053,0.078),dark)
 	_box(Vector3(0,2.237,0.092),Vector3(0.972,0.009,0.061),bronze)
-	_frame(Vector3(1.17,1.64,PHOTO_DEPTH),0.34,0.47,preload("res://textures/photo_vera_small.png"))
-	_frame(Vector3(2.55,1.84,PHOTO_DEPTH),0.48,0.34,preload("res://textures/attic_photo.png"))
+	album.hang(self,Album.TV,Vector3(1.17,1.64,PHOTO_DEPTH),.333,.444,.94)
+	album.hang(self,Album.HOUSE,Vector3(2.55,1.84,PHOTO_DEPTH),.45,.3,.9)
 	_flush()
 	basis_frame = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,5.855))
 	_entry()
@@ -189,11 +191,11 @@ func setup() -> void:
 
 
 # Отдельные группы для стен и подвеса. Детали позади камеры отсекаются целиком.
-func _flush() -> void:
+func _flush(parent: Node3D = self) -> void:
 	for mat in batches:
 		var mi := MeshInstance3D.new()
 		mi.mesh = batches[mat].commit()
-		add_child(mi)
+		parent.add_child(mi)
 	batches.clear()
 
 
@@ -289,15 +291,12 @@ func _rack() -> void:
 
 
 func _entry() -> void:
-	# Наличник, фрамуга с рифлёным стеклом, узкая полоска света у порога.
-	for side in [-1,1]:
-		_box(Vector3(0.512*side,0.975,0),Vector3(0.095,1.95,0.12),honey)
-		_box(Vector3(0.556*side,0.977,0.06),Vector3(0.022,1.95,0.036),dark)
-		_box(Vector3(0.476*side,0.976,0.064),Vector3(0.012,1.95,0.012),bronze)
-	_box(Vector3(0,1.95,0.022),Vector3(1.18,0.109,0.154),dark)
-	_rim(Vector3(0,2.177,0.022),0.968,0.358,0.078,0.093,honey)
-	_box(Vector3(0,2.456,0.055),Vector3(1.22,0.066,0.166),dark)
-	_box(Vector3(0,2.418,0.064),Vector3(1.162,0.015,0.124),bronze)
+	# Коробка и ступенчатый наличник уже в fittings.glb.
+	_rim(Vector3(0,2.177,.022),.968,.358,.078,.093,dark)
+	_rim(Vector3(0,2.177,.064),.956,.346,.013,.021,honey)
+	_box(Vector3(0,2.456,-.014),Vector3(1.252,.066,.235),dark)
+	_box(Vector3(0,2.418,.084),Vector3(1.192,.015,.036),honey)
+	_box(Vector3(0,2.491,.063),Vector3(1.271,.012,.107),honey)
 	var glass := ShaderMaterial.new()
 	glass.shader = preload("res://shaders/foyer_glass.gdshader")
 	glass.set_shader_parameter("wear",GRAIN)

@@ -1,7 +1,8 @@
 extends Control
 ## Предметы на одном столе осмотра. Мир поставлен на паузу, в том числе телефон и передачи.
 const F = preload("res://scripts/fonts.gd")
-const PICS = [preload("res://textures/photo_vera_small.png"),preload("res://textures/foyer_gram.jpg"),preload("res://textures/foyer_clock.jpg")]
+const Album := preload("res://scripts/foyer_album.gd")
+const PICS = [Album.SHEET,preload("res://textures/foyer_gram.jpg"),preload("res://textures/foyer_clock.jpg")]
 const PAPER := Color("d6c29d")
 const INK := Color("39291f")
 const CREAM := Color("eadac2")
@@ -254,7 +255,7 @@ func _print() -> void:
 		_text(tr("FP_SAVED")+"   ·   %d / 3"%puzzle.read.count(true),167,17,RED,F.UI_ITALIC)
 	elif photo==0:
 		_paper(342,454)
-		draw_texture_rect(PICS[0],Rect2(-150,-202,300,400),false)
+		draw_texture_rect_region(PICS[0],Rect2(-150,-202,300,400),Album.crop(Album.TV,.75))
 	else:
 		_paper(684,420)
 		draw_texture_rect(PICS[photo],Rect2(-320,-186,640,360),false,Color("f4d3aa"))

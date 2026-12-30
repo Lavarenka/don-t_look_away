@@ -15,6 +15,8 @@
 !/lang/foyer.csv
 !/lang/foyer.csv.import
 !/lang/foyer.*.translation
+!/textures/foyer_album.png
+!/textures/foyer_album.png.import
 !/textures/foyer_*.jpg
 !/textures/foyer_*.jpg.import
 !/scripts/foyer*.gd

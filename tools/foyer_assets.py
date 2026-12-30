@@ -289,7 +289,7 @@ def hall_tree():
             turn(wood,c+side*X*.21+Z*.047,Y,[(-.724,.012),(-.693,.017),(.693,.017),(.724,.012)],10)
         for j in [-1,1]:
             box(dark,c+Y*j*.714+Z*.035,(.41,.041,.032))
-    for h,w,d,m in [(.37,1.545,.459,dark),(.392,1.57,.464,wood),(.402,1.58,.466,edge),
+    for h,w,d,m in [(.37,1.545,.459,dark),(.385,1.57,.464,wood),(.405,1.58,.466,edge),
                      (1.957,1.52,.124,dark),(1.981,1.57,.17,wood),(2.013,1.61,.405,edge),(2.049,1.634,.429,dark)]:
         box(m,(0,h,d*.5),(w,.032 if m!=edge else .012,d),.006)
     for i in range(-2,3):
@@ -310,9 +310,10 @@ def hall_tree():
                 ring(gold,c+Y*y,.044,.003,Y,16)
         for h in [.117,.335]:
             box(dark,(side*.695,h,.222),(.066,.049,.386))
-        for z in [.035,.401]:
-            box(wood,(0,.332,z),(1.41,.061,.056),.005)
         tube(black,[(.697*side,1.714,.04),(.697*side,1.76,.127),(.697*side,1.963,.345),(.697*side,2.02,.365)],.016)
+    # One continuous apron at front and back. No duplicate faces under the seat.
+    for z in [.035,.401]:
+        box(wood,(0,.332,z),(1.41,.061,.056),.005)
     for i in range(5):
         box(wood,(0,.123,.064+.078*i),(1.35,.022,.062),.006)
     box(edge,(0,.313,.431),(1.327,.009,.013))
@@ -326,8 +327,12 @@ def hall_tree():
         side=max(abs(2*u-1)**12,abs(2*v-1)**8)
         return V(((u-.5)*1.504,.469+.011*sin(pi*r)**2+.009*sin(pi*s)**2-.032*dip-.044*side,
                   .073+.37*v))
-    box(hide,(0,.427,.258),(1.502,.025,.369),.01)
+    box(hide,(0,.422,.258),(1.496,.024,.364),.008)
     grid(hide,70,20,pad,True)
+    # Fold the leather under the welt instead of leaving an open lip between studs.
+    for side in [0,1]:
+        grid(hide,70,1,lambda u,v: pad(u,side).lerp(V(((u-.5)*1.5,.413,.074+.368*side)),v),bool(side))
+        grid(hide,20,1,lambda u,v: pad(side,u).lerp(V(((side-.5)*1.5,.413,.074+.368*u)),v),not side)
     for j in range(7):
         for k in range(2):
             turn(hide,pad((j+.5)/7,(k+.5)/2),Y,[(0,.012),(.005,.01),(.007,0)],10)
@@ -351,6 +356,7 @@ def panel():
     enamel=('Enamel','41524d')
     recess=('Enamel','19201d')
     china=('China','998565')
+    box(dark,V((1.09,1.617,-.063)),(.419,.563,.118),.009)
     # Riveted mounting flange, enclosure, folded door, vents on the side.
     box(black,c-Z*.072,(.431,.581,.023),.008)
     box(recess,c-Z*.007,(.392,.543,.152),.013)
@@ -491,13 +497,44 @@ def chain():
             angle=tau*j/20
             path.append(arch(t)+half*cos(angle)*tangent+.0067*sin(angle)*up)
         tube(('Link','bd945e' if k%3 else '987345'),path,.0026,7)
-    for s in [-1,1]:
-        for x,r in [(.485,.006),(.539,.009),(.562,.004)]:
-            turn(dark,(x*s,0,.073),Y,[(.011,r),(1.897,r)],10)
-        for h in [.13,1.81]:
-            box(dark,(.516*s,h,.075),(.099,.15,.043),.007)
-            box(wood,(.516*s,h,.097),(.075,.129,.014),.006)
-            stud((.516*s,h,.104),.028,dark,20)
+    casing()
+
+
+def casing():
+    # Recess the back into the plaster. Keep the original chain anchor at z=.083.
+    stain=('Oak','573823')
+    walnut=('Oak','71452c')
+    bead=('Oak','98623b')
+    for side in [-1,1]:
+        def stile(mat,x,lo,hi,z,w,d,bevel=.003):
+            box(mat,(side*x,(lo+hi)*.5,z),(w,hi-lo,d),bevel)
+        stile(stain,.520,.005,2.421,-.031,.124,.194,.005)
+        stile(walnut,.516,.009,1.909,.067,.091,.017)
+        stile(dark,.461,.001,1.91,.038,.026,.084)
+        stile(dark,.578,.008,2.411,.067,.022,.026)
+        stile(bead,.556,.018,1.905,.072,.013,.021)
+        stile(walnut,.477,.008,1.902,.069,.018,.022)
+        for x,r,z,mat in [(.466,.006,.079,stain),(.486,.003,.076,bead),
+                          (.544,.004,.076,stain),(.561,.007,.079,walnut),(.578,.004,.081,bead)]:
+            turn(mat,(side*x,0,z),Y,[(.182,r), (1.904,r)],14)
+        # Low stepped plinth and a small fluted capital beneath the lintel.
+        for lo,hi,z,w,depth,mat in [(.006,.16,.072,.142,.061,stain),(.16,.178,.081,.143,.049,walnut),
+                (.178,.19,.075,.135,.035,bead),(1.812,1.824,.078,.124,.029,walnut),
+                (1.824,1.877,.069,.132,.041,stain),(1.877,1.894,.076,.14,.043,walnut),
+                (1.894,1.904,.078,.147,.051,bead)]:
+            stile(mat,.521,lo,hi,z,w,depth)
+        for j in range(-3,4):
+            turn(walnut,(side*(.521+.014*j),1.85,.088),Y,[(-.024,.001),(-.02,.005),(.02,.005),(.024,.001)],10)
+    # Continuous lintel with a dark recessed field and a turned bead under the crown.
+    box(stain,(0,1.952,-.025),(1.202,.098,.202),.005)
+    box(walnut,(0,1.95,.074),(1.165,.058,.019),.004)
+    for y,w,d,h,m in [(1.912,1.215,.114,.014,dark),(1.921,1.209,.106,.009,bead),
+                      (1.979,1.198,.102,.012,dark),(1.990,1.222,.117,.013,walnut),
+                      (2.002,1.246,.13,.014,stain)]:
+        box(m,(0,y,d/2),(w,h,d),.003)
+    for side in [-1,1]:
+        turn(bead,(0,1.95+side*.018,.084),X,[(-.569,.0025),(.569,.0025)],10)
+
 
 if __name__=='__main__':
     if 'fittings' not in sys.argv:
@@ -509,6 +546,7 @@ if __name__=='__main__':
         panel()
         chain()
         export('fittings')
-        start()
-        door_hardware()
-        export('door_mounts')
+        if 'casing' not in sys.argv:
+            start()
+            door_hardware()
+            export('door_mounts')
