@@ -321,6 +321,8 @@ func _hall_painting() -> void:
 	await tw.finished
 	await _wait(0.3)
 	var tw2 := create_tween().set_parallel()
+	# Срываясь, рама выходит за выступ нижней панели стены.
+	tw2.tween_property(pic, "global_position:x", -1.84, 0.17).set_trans(Tween.TRANS_SINE)
 	tw2.tween_property(pic, "global_position:y", 0.5, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw2.tween_property(pic, "rotation:z", 0.08, 0.35)
 	await tw2.finished

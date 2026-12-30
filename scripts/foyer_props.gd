@@ -2,6 +2,11 @@ extends Node3D
 ## Столярка и латунь собираются один раз. На каждый материал одна поверхность.
 const WOOD := preload("res://textures/servant_wood_basecolor.jpg")
 const GRAIN := preload("res://textures/pbr/rusty_metal_03_arm_2k.jpg")
+# Обои на |X| = 1.9225, начало координат мебели на |X| = 1.81.
+# Середина задника толщиной 35 мм, в локальных координатах обеих стен.
+const PHOTO_DEPTH := 1.81 - 1.9225 + 0.0175
+const PHOTO_TARGET := Vector3(1.81 - PHOTO_DEPTH - 0.019,1.64,2.96)
+
 var batches := {}
 var basis_frame := Transform3D.IDENTITY
 var bevels := {}
@@ -155,9 +160,9 @@ func setup() -> void:
 	basis_frame.origin.z = 1.78
 	_model(preload("res://models/attic/attic_trunk.glb"),Vector3(0,0.005,0.32),0.045,1.0)
 	_solid(Vector3(0,0.255,0.32),Vector3(0.91,0.52,0.52))
-	_frame(Vector3(0,1.47,0.04),0.41,0.53,preload("res://textures/portrait_stepan.png"))
-	_frame(Vector3(0.48,1.68,0.036),0.23,0.29,preload("res://textures/portrait_vera.png"))
-	_frame(Vector3(0.48,1.25,0.036),0.18,0.24,preload("res://textures/portrait_anya.png"))
+	_frame(Vector3(0,1.47,PHOTO_DEPTH),0.41,0.53,preload("res://textures/portrait_stepan.png"))
+	_frame(Vector3(0.48,1.68,PHOTO_DEPTH),0.23,0.29,preload("res://textures/portrait_vera.png"))
+	_frame(Vector3(0.48,1.25,PHOTO_DEPTH),0.18,0.24,preload("res://textures/portrait_anya.png"))
 	basis_frame = Transform3D(Basis(Vector3.UP,-PI/2),Vector3(1.81,0,1.79))
 	_frame(Vector3(0,1.36,0.047),0.80,1.62,null)
 	_rim(Vector3(0,1.36,0.057),0.89,1.71,0.032,0.05,dark)
@@ -171,8 +176,8 @@ func setup() -> void:
 		_rod(Vector3(0.46*s,0.612,0.084),Vector3(0.46*s,2.211,0.084),0.009,honey)
 		_box(Vector3(0.45*s,2.207,0.081),Vector3(0.093,0.053,0.078),dark)
 	_box(Vector3(0,2.237,0.092),Vector3(0.972,0.009,0.061),bronze)
-	_frame(Vector3(1.17,1.64,0.044),0.34,0.47,preload("res://textures/photo_vera_small.png"))
-	_frame(Vector3(2.55,1.84,0.044),0.48,0.34,preload("res://textures/attic_photo.png"))
+	_frame(Vector3(1.17,1.64,PHOTO_DEPTH),0.34,0.47,preload("res://textures/photo_vera_small.png"))
+	_frame(Vector3(2.55,1.84,PHOTO_DEPTH),0.48,0.34,preload("res://textures/attic_photo.png"))
 	_flush()
 	basis_frame = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,5.855))
 	_entry()

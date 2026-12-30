@@ -120,8 +120,6 @@ func setup(level: Node, bedroom: Node) -> void:
 	_place_props()
 	_make_hang_spot()
 	_make_mirror()
-	if not B.wall_art:
-		return
 	portrait = preload("res://scripts/vera_portrait.gd").new()
 	add_child(portrait)
 	portrait.setup(L, self)
@@ -507,7 +505,7 @@ func _make_hang_spot() -> void:
 		push_warning("vera_room: стена для фотографии не найдена")
 		return
 	hang_n = hit.normal
-	hang_pos = hit.position + hang_n * 0.018
+	hang_pos = hit.position + hang_n * 0.0155
 	hang_mark = Node3D.new()
 	L.add_child(hang_mark)
 	hang_mark.global_position = hit.position + hang_n * 0.002
@@ -600,7 +598,7 @@ func _on_photo_hung() -> void:
 ## Шкаф открылся — картины в коридоре (и вся живопись модели спальни) становятся жуткими:
 ## темнее, грязнее; на каждой фотографии и пейзаже в темноте стоит Аня, у старика выколоты глаза.
 func _creepy_pictures() -> void:
-	if not B.wall_art or pictures_creepy:
+	if pictures_creepy:
 		return
 	pictures_creepy = true
 	var tex: Texture2D = load(CREEPY_PICTURES)

@@ -4,7 +4,7 @@ extends Node
 const FIGURE := preload("res://textures/specter.png")
 const TURN := preload("res://textures/portrait_turn.png")
 const TARGET := {
-	"portrait": Vector3(2.88,1.7,-1.4), "photo": Vector3(0.9,1.65,-0.12),
+	"portrait": Vector3(2.95,1.7,-1.4), "photo": Vector3(0.9,1.65,-0.067),
 	"glass": Vector3(2.23,1.49,-3.0), "window": Vector3(-2.8,1.64,-0.54),
 	"curtain": Vector3(2.8,1.42,-5.3), "seat": Vector3(-0.3,0.49,-3.0),
 	"gap": Vector3(0.31,1.44,-5.96)

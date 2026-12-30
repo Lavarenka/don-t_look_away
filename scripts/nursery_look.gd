@@ -220,7 +220,7 @@ static func _rod(parent: Node3D, pos: Vector3, r: float, h: float, mat: Material
 func _picture() -> void:
 	var frame := Node3D.new()
 	add_child(frame)
-	frame.position = Vector3(-1.37,2.035,-23.867)
+	frame.position = Vector3(-1.37,2.035,-23.950)
 	frame.rotation.z = -0.027
 	_box(frame,Vector3.ZERO,Vector3(1.13,0.784,0.045),walnut)
 	_box(frame,Vector3(0,0,0.024),Vector3(1.055,0.71,0.006),gold)

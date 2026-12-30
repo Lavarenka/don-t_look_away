@@ -28,7 +28,6 @@ const VERA_TEST := false    ## ТЕСТ: Вера стоит в спальне �
 
 var L: Node
 var root: Node3D
-var wall_art := "trailer" in OS.get_cmdline_user_args()
 var unlocked := false
 var lamps: Array[OmniLight3D] = []
 var sealed := false         ## игрок вошёл — дверь за ним захлопнулась насмерть
@@ -40,11 +39,8 @@ func setup(level: Node) -> void:
 	root = L.get_node("Bedroom")
 	# стены, пол и мебель — твёрдые; створки дверей получают свои коробки
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		# Оставляем исходную сетку для привязки тайника, без невидимых коллизий.
-		if mi.name == "FrontSide_20" and not wall_art:
-			mi.hide()
-			continue
-		if mi.name.begins_with("FrontSide"):
+		# Картины падают в vera_call. Статическая коллизия осталась бы перед тайником.
+		if mi.name.begins_with("FrontSide") and mi.name != "FrontSide_20":
 			mi.create_trimesh_collision()
 	# двустворчатые двери из модели убраны — вместо них обычные двери, как во всём доме
 	# (модуль стены с дверью из того же набора, что и холл)

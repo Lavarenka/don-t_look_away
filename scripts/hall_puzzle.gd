@@ -86,7 +86,7 @@ func _setup_extras() -> void:
 		_portraits.append(PortraitPrint.new(p, i))
 		_flames.append(p.get_node("Flame"))
 		_candle_lights.append(p.get_node("Light"))
-		L.targets.append({"id": "h_p%d" % (i + 1), "pos": p.global_position + Vector3(0.05, 1.7, 0), "th": 0.28, "dist": 2.0})
+		L.targets.append({"id": "h_p%d" % (i + 1), "pos": p.get_node("Picture").global_position, "th": 0.28, "dist": 2.0})
 		L.extra_hints["h_p%d" % (i + 1)] = "H_PORTRAIT"
 	WT.shard_message(L, tr("H_SOOT2_%d" % stash_portrait), Vector3(1.092, 1.32, -11.0), MIRROR_LAYER, -0.05)
 
@@ -368,7 +368,8 @@ func _build_mirror_world() -> void:
 		var lines := tr("LVL_PORTRAIT_%dR" % (i + 1)).replace("\\n", "\n").split("\n", false, 1)
 		m.text = lines[0].to_upper()
 		m.layers = MIRROR_LAYER
-		m.modulate = Color("ffb787")
+		m.shaded = false  # Подсказка в осколке видна и при погасшей свече.
+		m.modulate = Color("966a48")
 		m.position.y += 0.025
 		m.pixel_size = 0.00049
 		pl.get_parent().add_child(m)
@@ -378,7 +379,7 @@ func _build_mirror_world() -> void:
 			years.text = lines[1].replace(" ", "")
 			years.position.y -= 0.049
 			years.pixel_size = 0.00059
-			years.modulate = Color("fff3ca")
+			years.modulate = Color("c5aa80")
 			pl.get_parent().add_child(years)
 	WT.shard_message(L, "\n".join(tr("PZ_SOOT").split(" ", false, 1)),
 		Vector3(1.092, 1.43, -15.2), MIRROR_LAYER, 0.06)

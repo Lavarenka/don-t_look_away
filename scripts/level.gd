@@ -292,7 +292,7 @@ func _ready() -> void:
 	targets = [
 		{"id": "note", "pos": $Note.global_position, "th": 0.4, "dist": 2.2},
 		{"id": "note2", "pos": $Note2.global_position, "th": 0.35, "dist": 2.0},
-		{"id": "photo1", "pos": Vector3(1.742,1.64,2.96), "th": 0.27, "dist": 2.2},
+		{"id": "photo1", "pos": preload("res://scripts/foyer_props.gd").PHOTO_TARGET, "th": 0.27, "dist": 2.2},
 		{"id": "photo2", "pos": $Photo2.global_position, "th": 0.29, "dist": 2.2},
 		{"id": "photo3", "pos": $Photo3.global_position, "th": 0.29, "dist": 2.6},
 		{"id": "tv", "pos": tv_screen.global_position, "th": 0.3, "dist": 2.6},

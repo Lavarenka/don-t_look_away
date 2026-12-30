@@ -22,6 +22,9 @@ static func setup(level: Node3D) -> void:
 		var fr := p.get_node_or_null("Frame") as MeshInstance3D
 		if fr == null:
 			continue
+		# Задник импортированной рамы начинается на 22 мм впереди её центра.
+		# Совмещаем с задней кромкой полки (локальный X = -10 мм).
+		fr.position.x = -0.032
 		fr.layers = 0                         # старый брусок не рисуем; узел остаётся (его наклоняют)
 		fr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for mi in src.find_children("*", "MeshInstance3D", true, false):
@@ -52,7 +55,7 @@ static func setup(level: Node3D) -> void:
 		# фото — между паспарту и стеклом
 		var pic := p.get_node_or_null("Picture") as Sprite3D
 		if pic:
-			pic.position.x = 0.037
+			pic.position.x = fr.position.x + 0.037
 			pic.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_candlestick(p, i, mats)
 		# надпись — на латунной табличке, гравировкой; теперь часть рамки
@@ -65,8 +68,8 @@ static func setup(level: Node3D) -> void:
 			pl.pixel_size = 0.00077
 			pl.outline_size = 5
 			pl.outline_modulate = Color("150c09")
-			pl.modulate = Color("d3a570")
-			pl.shaded = false
+			pl.modulate = Color("58432c")
+			pl.shaded = true
 			pl.text = pl.text.to_upper()
 			preload("res://scripts/fonts.gd").label3d(pl, preload("res://scripts/fonts.gd").UI)
 			for side in [-1, 1]:

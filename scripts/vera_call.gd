@@ -256,12 +256,8 @@ func _drop_pictures() -> void:
 			if a > best_a:
 				best_a = a
 				best = i
-	# Без картин не создаём ни фрагментов, ни звуков падения.
-	# Координаты тайника по-прежнему берём из исходной геометрии.
 	var n := 0
 	for i in hanging.size():
-		if not R.B.wall_art and i != best:
-			continue
 		var g: PackedInt32Array = hanging[i][0]
 		var ab: AABB = hanging[i][1]
 		# ось падения — вдоль стены, низ рамы — точка опоры
@@ -277,9 +273,6 @@ func _drop_pictures() -> void:
 			safe = (load("res://scripts/vera_safe.gd") if SAFE_V2 else load("res://scripts/vera_safe_v10.gd")).new()
 			safe.setup(L, R, c - nrm * thick * 0.5, nrm, Vector2(maxf(ab.size.x, ab.size.z), ab.size.y))
 			R.set("safe", safe)
-			if not R.B.wall_art:
-				safe.reveal()
-				return
 		var piece := MeshInstance3D.new()
 		var a2 := arr.duplicate()
 		a2[Mesh.ARRAY_INDEX] = g
@@ -294,8 +287,6 @@ func _drop_pictures() -> void:
 		piece.global_transform = X
 		_fall(pivot, nrm, along_x, ab.position.y - Y2, 0.25 + n * 0.17 + randf() * 0.1, safe)
 		n += 1
-	if not R.B.wall_art:
-		return
 	var a3 := arr.duplicate()
 	a3[Mesh.ARRAY_INDEX] = keep
 	var rest := ArrayMesh.new()
